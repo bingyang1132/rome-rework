@@ -2,7 +2,7 @@
 
 一个**独立的**《文明6》罗马文明重做 mod。
 
-- 当前版本：**0.3.1 测试版**（规则和数值可能还会调整，改动见 `CHANGELOG.md`）
+- 当前版本：**0.3.2 测试版**（规则和数值可能还会调整，改动见 `CHANGELOG.md`）
 - 仓库：<https://github.com/bingyang1132/rome-rework>
 - 许可：代码与文本 MIT；美术资源 CC BY-NC-ND 4.0（见文末「许可」）
 

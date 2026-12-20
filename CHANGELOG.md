@@ -1578,3 +1578,19 @@ modinfo `version` 4 → 5。
 - 文本：`LOC_RRW_LAW_CURSUS_HONORUM_EFFECT`、`LOC_RRW_LAW_IUS_LATII_EFFECT` 按玩家定稿精简（中英）；`LOC_RRW_LAW_CURSUS_HONORUM_RULE` 跟着改成降档的说法；
   面板的 `LOC_RRW_LEGES_SENIOR_FULL_MET` 写成「颁布后在本等级满 n 回合」。拉丁权规则不变，只改文字。
 - 百科：`CivilopediaPage_RRW_OrbisRomanus.lua` 不再引用 `RuleTag`；概览「名额」一节与等级页里「改写了什么见各条法律页面」的说法改为「会改变这些规则，见各阶罗马法页面」。
+
+---
+
+## 0.3.2（测试版，2026-12-20）—— 面板标题位置、百科的晋升阶梯细节
+
+modinfo `version` 5 → 6。
+
+### 这一版有什么变化（玩家版）
+
+- **总览面板标题下移**：「罗马共同体」不再压到面板顶边的金线。
+- **百科的晋升阶梯页列出具体数字**：满 10 回合后各等级的翻倍要求（自治市 2 个区域、特许市 2 个专业化区域、都会 8 人口），以及满 20 回合后各等级免去的市政。法律本身的效果文字仍是短句。
+
+### 实现
+
+- `UI/Custom/RomeRank_Panel.xml`：标题 y 10 → 18，拉丁副标题 y 48 → 50。
+- 百科法律页按约定探 `<法律>_PEDIA_DETAIL` 文本键（`Locale.HasTextKey`），有就插在效果与史实之间；目前只有晋升阶梯定义了。`Tools/verify.py` 不把 `_PEDIA_DETAIL` 后缀算作孤儿键。

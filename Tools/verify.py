@@ -482,9 +482,13 @@ def check_loc_refs() -> None:
     #   LOC_PEDIA_<SectionId>_PAGE_<PageId>_<TAG> / LOC_PEDIA_PAGE_<PageId>_<TAG> /
     #   LOC_PEDIA_PAGE_<TAG>，用 Locale.HasTextKey 判存在。
     # 把它们算进孤儿只会制造一条永远消不掉的告警，然后大家就开始无视告警了。
+    # 本 mod 的百科脚本也按约定拼键：法律页把 <法律>_EFFECT 换成 <法律>_PEDIA_DETAIL 去探
+    # （UI/Civilopedia/CivilopediaPage_RRW_OrbisRomanus.lua），同理不算孤儿。
     ENGINE_CONVENTION_PREFIXES = ("LOC_PEDIA_",)
+    CONVENTION_SUFFIXES = ("_PEDIA_DETAIL",)
     orphan = sorted(t for t in (defined - used - vanilla)
-                    if not t.startswith(ENGINE_CONVENTION_PREFIXES))
+                    if not t.startswith(ENGINE_CONVENTION_PREFIXES)
+                    and not t.endswith(CONVENTION_SUFFIXES))
     if orphan:
         warn("LOC", "定义了但没人引用：%s" % orphan)
 

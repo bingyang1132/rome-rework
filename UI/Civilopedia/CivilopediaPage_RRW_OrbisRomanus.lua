@@ -145,9 +145,17 @@ local function RenderLaw(page)
     table.sort(laws, function(a, b) return a.Slot < b.Slot; end);
 
     for _, law in ipairs(laws) do
-        AddChapter(L(law.NameTag), {
-            L(law.LatinTag) .. '  ·  ' .. L(law.YearTag),
-            L(law.EffectTag), L(law.HistoryTag) });
+        local paragraphs = { L(law.LatinTag) .. '  ·  ' .. L(law.YearTag), L(law.EffectTag) };
+        -- 百科专用的细节段（<法律>_PEDIA_DETAIL）：效果文本保持简短，具体数字只在百科里列出。
+        -- 没有定义这个键的法律就不加（Locale.Lookup 查不到会原样返回键名）。
+        local detailTag = string.gsub(law.EffectTag, '_EFFECT$', '_PEDIA_DETAIL');
+        local has = (Locale.HasTextKey ~= nil and Locale.HasTextKey(detailTag))
+                    or (Locale.HasTextKey == nil and L(detailTag) ~= detailTag);
+        if has then
+            table.insert(paragraphs, L(detailTag));
+        end
+        table.insert(paragraphs, L(law.HistoryTag));
+        AddChapter(L(law.NameTag), paragraphs);
     end
 end
 

@@ -104,14 +104,14 @@
 			<!-- A 顶部标题区                                                   -->
 			<!-- ============================================================= -->
 
-			<Label ID="RRW_TitleMain"  Anchor="C,T" Offset="0,10" Style="FontFlair28" Color="244,218,158,255"
+			<Label ID="RRW_TitleMain"  Anchor="C,T" Offset="0,18" Style="FontFlair28" Color="244,218,158,255"
 			       FontStyle="Shadow" EffectColor="0,0,0,200"
 			       String="LOC_TRAIT_CIVILIZATION_ALL_ROADS_TO_ROME_NAME"/>
-			<Label ID="RRW_TitleLatin" Anchor="C,T" Offset="0,48" Style="FontFlair18" Color="214,186,132,240"
+			<Label ID="RRW_TitleLatin" Anchor="C,T" Offset="0,50" Style="FontFlair18" Color="214,186,132,240"
 			       FontStyle="Stroke" EffectColor="0,0,0,170"/>
 
-			<!-- 标题下的回纹条带（RRW_UI_Meander.dds，792x12）。标题 y=10（28px，落到 38）、
-			     拉丁 y=48（18px，落到 66）、回纹 y=72..84，名额卡从 y=90 开始。 -->
+			<!-- 标题下的回纹条带（RRW_UI_Meander.dds，792x12）。标题 y=18（28px，落到 46；避开顶边约 17px 的金线）、
+			     拉丁 y=50（18px，落到 68）、回纹 y=72..84，名额卡从 y=90 开始。 -->
 			<Image ID="RRW_TitleDivider" Anchor="C,T" Offset="0,72" Size="792,12" Texture="RRW_UI_Meander.dds" StretchMode="Tile"/>
 
 			<!-- ============================================================= -->
