@@ -1545,13 +1545,15 @@ modinfo `version` 3 → 4。测试版：规则和数值可能还会调整；本�
 
 ---
 
-## 0.3.1（测试版，2026-12-20）—— 晋升阶梯从颁布起算；百科去掉「改写」
+## 0.3.1（测试版，2026-12-20）—— 晋升阶梯改为降档、从颁布起算；百科去掉「改写」
 
 modinfo `version` 4 → 5。
 
 ### 这一版有什么变化（玩家版）
 
 - **晋升阶梯的资历从颁布起算**：此前按城市获得等级的回合算，首都等早就是这一级的城市一颁布就满 10 / 20 回合。现在从「颁布晋升阶梯」与「获得该等级」中较晚的一回合起算，10 回合与 20 回合两档都是。0.3.0 的存档读档后，从下一个回合开始重新计算（已经生效的晋升阶梯效果会先撤掉，满回合后再生效）。
+- **晋升阶梯第一档改为「翻倍要求降低一档」**：满 10 回合不再直接视为满足，而是自治市 3 个区域 → 2 个、特许市 3 个专业化区域 → 2 个、都会 10 人口 → 8 人口。满 20 回合那一档不变。总览面板的翻倍行显示当前实际要求。
+- **晋升阶梯、拉丁权的说明文字精简**。
 - **百科的罗马法页面去掉「改写：……」一段**：只保留效果与史实。颁布窗口的卡片不变。
 
 ### 实现
@@ -1561,6 +1563,18 @@ modinfo `version` 4 → 5。
   `RRW.IsCitySenior` / `IsCitySeniorFull` / `GetSeniorityById` 都改用它，总览面板「还差 n 回合」随之变化。`RRW.GetRankSince` 语义不变（获得等级的回合）。
 - 旧存档：已颁布但没有颁布回合的阶，由 `RRW.BackfillLawEnactedTurns` 在回合开始补记为当前回合（`RRW_Ranks.RefreshPlayer` 开头一次，`RRW_Leges` 回合开始刷新再兜底一次；保守、不追溯，与 `BackfillRankSince` 同一做法）。
   补记之前（读档当回合）起点按当前回合算，不会提前判满。
-- 文本：`LOC_RRW_LAW_CURSUS_HONORUM_EFFECT` 中英写明「颁布后……从颁布与获得该等级中较晚的一回合起算」；
-  面板的 `LOC_RRW_LEGES_SENIOR_MET` / `_FULL_MET` 写成「颁布后在本等级满 n 回合」。
+  例外：都会的专家翻倍是单向授予（`_2` 专家建筑，与 10 人口那份一样不回收），0.3.0 存档里已经由资历拿到的会保留。
+- 晋升阶梯第一档降档（12-20 玩家决定），三处门槛：
+  - 自治市：`RRW_Ranks.lua` 新增 `RRW.MUNI_DOUBLING_THRESHOLD_SENIOR = 2` 与 `RRW.GetMuniDoublingThreshold(city)`，
+    `RefreshMunicipiumDoubling` 按资历取 2 或 3（不再「或资历」）。
+  - 特许市：`Leges.sql` §3.2 新增 `RRW_REQ_CITY_HAS_2_SPECIALTY_DISTRICTS`（`REQUIREMENT_CITY_HAS_X_SPECIALTY_DISTRICTS`，Amount 2），
+    加进 `RRW_REQUIRES_CITY_HAS_3_SPECIALTY` 与 `RRW_REQUIRES_3_SPECIALTY_AND_GUILDS` 两个 TEST_ALL 集合。
+    原有的「3 专业化 或 资历建筑」（TEST_ANY）保留，合起来 = 「3 专业化 或（资历建筑 且 2 专业化）」；公会那档同样变成 2。
+  - 都会：10 人口翻倍是 SQL（`_2` 专家授予的 `RRW_DISTRICT_IS_<X>_AND_CITY_10_POP`）。资历建筑自带的那份 `_2` 授予
+    原来门槛只判区域类型，改为新建的 `RRW_DISTRICT_IS_<X>_AND_CITY_8_POP`（七个 TEST_ALL 集合，区域类型 + 新需求 `RRW_REQ_CITY_HAS_8_POPULATION`）。
+- 面板（`RRW_UI_Utils.lua` `GetRankProgress`）：三条翻倍行显示当前实际要求，文本键 `LOC_ROME_PROG_MUNI_DOUBLE` / `_COLONIA_DOUBLE` / `_METRO_DOUBLE`
+  的要求数字改成第二个参数 `{2_Num}`；特许市 / 都会的 ✓ 与「已降低」看资历载体建筑，自治市用 `GetSeniorityById` 的同一公式。
+  要求被降低时下一行写「晋升阶梯：颁布后在本等级满 10 回合，要求已降低一档」，未满写还差几回合（`LOC_RRW_LEGES_SENIOR_MET` / `_WAIT` / `_LATER` 改写）。
+- 文本：`LOC_RRW_LAW_CURSUS_HONORUM_EFFECT`、`LOC_RRW_LAW_IUS_LATII_EFFECT` 按玩家定稿精简（中英）；`LOC_RRW_LAW_CURSUS_HONORUM_RULE` 跟着改成降档的说法；
+  面板的 `LOC_RRW_LEGES_SENIOR_FULL_MET` 写成「颁布后在本等级满 n 回合」。拉丁权规则不变，只改文字。
 - 百科：`CivilopediaPage_RRW_OrbisRomanus.lua` 不再引用 `RuleTag`；概览「名额」一节与等级页里「改写了什么见各条法律页面」的说法改为「会改变这些规则，见各阶罗马法页面」。

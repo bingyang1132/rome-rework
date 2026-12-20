@@ -666,29 +666,61 @@ local function BaseMark(owned)
     return owned and '[ICON_CheckSuccess] ' or '[ICON_Bullet] ';
 end
 
--- 罗马法「晋升阶梯」：翻倍门槛 = 「条件」或「在本等级满 10 回合」。
--- 翻倍行点没点亮以效果载体为准（调用方传 lit），这里只决定要不要在翻倍行下面补一行说明：
---   因资历而亮（条件本身没满足）  -> 「已由晋升阶梯满足：在本等级满 10 回合」
---   没亮、已颁布、已在这一级上    -> 「再 n 回合后也视为满足」
---   没亮、已颁布、还没到这一级    -> 「获得本等级满 10 回合后也视为满足」
+-- 罗马法「晋升阶梯」第一级（0.3.1 起）：在本等级满 10 回合，翻倍要求降低一档
+-- （自治市 3 -> 2 个区域、特许市 3 -> 2 个专业化区域、都会 10 -> 8 人口）。
+-- 翻倍行本身显示「当前实际要求」（当前：x/2 或 x/3），这里只决定要不要在下面补一行说明：
+--   不降档也已满足原要求          -> 不补
+--   要求已降低（reduced）         -> 「颁布后在本等级满 10 回合，要求已降低一档」
+--   未降低、已颁布、已在这一级上  -> 「在本等级再过 n 回合，要求降低一档」
+--   未降低、已颁布、还没到这一级  -> 「获得本等级满 10 回合后，要求降低一档」
 --   没颁布                        -> 不补（返回 nil，与颁布前完全一样）
--- 资历数字来自 Gameplay 侧 RRW.GetSeniorityById（与真正的判定同一个公式）。
+-- reduced 由调用方给：特许市 / 都会看资历载体建筑（与 Database/Leges.sql 的效果同源），
+-- 自治市看 Gameplay 的同一公式（RRW.GetSeniorityById，= RRW.IsCitySenior）。
 local SENIORITY_TURNS_FALLBACK = 10;   -- 与 Gameplay/RRW_GP_Utils.lua 的 SENIORITY_TURNS 一致
 local SENIORITY_TURNS_FULL_FALLBACK = 20;   -- 与 RRW.SENIORITY_TURNS_FULL 一致
 
-local function SeniorityNote(playerId, cityId, level, conditionMet, lit)
-    if conditionMet then return nil; end
-    local enacted, turnsLeft = CallExposed('GetSeniorityById', playerId, cityId, level);
-    local turns = SENIORITY_TURNS_FALLBACK;
+-- 三级的翻倍要求：{ 原要求, 晋升阶梯降档后的要求 }。
+-- 自治市优先读 Gameplay 的常量（RRW_Ranks.lua MUNI_DOUBLING_THRESHOLD / _SENIOR）；
+-- 特许市 / 都会的数字写在 SQL 里（UA_Ranks.sql 的 RRW_REQ_CITY_HAS_3_SPECIALTY_DISTRICTS /
+-- RRW_REQ_CITY_HAS_10_POPULATION，Leges.sql 的 RRW_REQ_CITY_HAS_2_SPECIALTY_DISTRICTS /
+-- RRW_REQ_CITY_HAS_8_POPULATION），改那边要同步这里。
+local function MuniThresholds()
+    local base, senior = 3, 2;
+    if ExposedMembers ~= nil and ExposedMembers.RRW ~= nil then
+        if type(ExposedMembers.RRW.MUNI_DOUBLING_THRESHOLD) == 'number' then
+            base = ExposedMembers.RRW.MUNI_DOUBLING_THRESHOLD;
+        end
+        if type(ExposedMembers.RRW.MUNI_DOUBLING_THRESHOLD_SENIOR) == 'number' then
+            senior = ExposedMembers.RRW.MUNI_DOUBLING_THRESHOLD_SENIOR;
+        end
+    end
+    return base, senior;
+end
+local COLONIA_SPECIALTY_BASE, COLONIA_SPECIALTY_SENIOR = 3, 2;
+local METRO_POP_BASE,         METRO_POP_SENIOR         = 10, 8;
+
+local function SeniorTurns()
     if ExposedMembers ~= nil and ExposedMembers.RRW ~= nil
        and type(ExposedMembers.RRW.SENIORITY_TURNS) == 'number' then
-        turns = ExposedMembers.RRW.SENIORITY_TURNS;
+        return ExposedMembers.RRW.SENIORITY_TURNS;
     end
+    return SENIORITY_TURNS_FALLBACK;
+end
+
+-- 本城在 level 上的第一级资历是否已满（与 RRW.IsCitySenior 同一公式）。
+local function SeniorReached(playerId, cityId, level)
+    local enacted, turnsLeft = CallExposed('GetSeniorityById', playerId, cityId, level, SeniorTurns());
+    return enacted == true and turnsLeft == 0;
+end
+
+local function SeniorityNote(playerId, cityId, level, baseMet, reduced)
+    if baseMet then return nil; end
+    local turns = SeniorTurns();
     local L = Locale.Lookup;
-    if lit then
-        -- 载体在、条件没满足：只可能是资历。桥没就绪拿不到 enacted 时也照这么写。
+    if reduced then
         return '    ' .. L('LOC_RRW_LEGES_SENIOR_MET', turns);
     end
+    local enacted, turnsLeft = CallExposed('GetSeniorityById', playerId, cityId, level, turns);
     if enacted ~= true then return nil; end
     if type(turnsLeft) == 'number' then
         -- 资历已满但载体还没补上（回合开始时才刷新）：按「再 1 回合」报，不写 0。
@@ -746,13 +778,15 @@ function RRW_UI.GetRankProgress(city, level, owned)
     local cityId   = city:GetID();
     local L = Locale.Lookup;
 
-    -- 三级的翻倍行都有「晋升阶梯」分支（罗马法，资历满 10 回合视为满足门槛），
-    -- 所以「条件满足」（区域数 / 人口）和「翻倍点亮」（效果载体在不在）分开算：
-    -- 点亮跟着载体走，✓ 才和实际效果一致；条件没满足却点亮了，就补一行写明是资历带来的。
+    -- 三级的翻倍行都有「晋升阶梯」分支（罗马法，资历满 10 回合翻倍要求降低一档）：
+    -- 翻倍行写当前实际要求（降档后是 2 / 2 / 8），✓ 跟着效果载体走；
+    -- 要求是资历降下来的，就在下面补一行说明。
     if level == RRW_UI.RANK_MUNICIPIUM then
         -- 计数不含市中心（12-19 玩家决定），口径与 RRW.CountCompletedDistricts 相同。
         local districts = CallExposed('CountDistrictsById', playerId, cityId) or 0;
-        local three   = districts >= 3;
+        local base, senior = MuniThresholds();
+        local reduced = SeniorReached(playerId, cityId, RRW_UI.RANK_MUNICIPIUM);
+        local need    = reduced and senior or base;
         local doubled = CityHasBuilding(city, MUNI_DOUBLING_BUILDING);
         local moveCivic = PlayerHasCivic(playerId, PROGRESS_CIVICS.DEFENSIVE_TACTICS);
         -- 移动力没有载体建筑，Gameplay 侧按 RRW.IsCitySeniorFull 直接判，这里用同一公式。
@@ -760,9 +794,9 @@ function RRW_UI.GetRankProgress(city, level, owned)
         local lines = {
             BaseMark(owned) .. L('LOC_ROME_PROG_MUNI_DISTRICT'),
             BaseMark(owned) .. L('LOC_ROME_PROG_MUNI_YIELD', doubled and '0.8' or '0.4'),
-            Mark(doubled)   .. L('LOC_ROME_PROG_MUNI_DOUBLE', math.min(districts, 3)),
+            Mark(doubled)   .. L('LOC_ROME_PROG_MUNI_DOUBLE', math.min(districts, need), need),
         };
-        AppendLine(lines, SeniorityNote(playerId, cityId, RRW_UI.RANK_MUNICIPIUM, three, doubled));
+        AppendLine(lines, SeniorityNote(playerId, cityId, RRW_UI.RANK_MUNICIPIUM, districts >= base, reduced));
         table.insert(lines, Mark(move) .. L('LOC_ROME_PROG_MUNI_MOVE'));
         AppendLine(lines, SeniorityFullNote(playerId, cityId, RRW_UI.RANK_MUNICIPIUM, moveCivic, move));
         return {
@@ -775,9 +809,10 @@ function RRW_UI.GetRankProgress(city, level, owned)
     if level == RRW_UI.RANK_COLONIA then
         local _, specialty = CallExposed('CountDistrictsById', playerId, cityId);
         specialty = specialty or 0;
-        local three   = specialty >= 3;
-        -- 晋升阶梯的载体（Database/Leges.sql：RRW_REQUIRES_3_SPECIALTY_OR_SENIOR 的「或」分支）。
-        local doubled = three or CityHasBuilding(city, SENIOR_COLONIA_BUILDING);
+        -- 晋升阶梯的载体（Database/Leges.sql §3.2：3 个专业化区域 或（载体建筑 且 2 个））。
+        local reduced = CityHasBuilding(city, SENIOR_COLONIA_BUILDING);
+        local need    = reduced and COLONIA_SPECIALTY_SENIOR or COLONIA_SPECIALTY_BASE;
+        local doubled = specialty >= need;
         local guildsCivic = PlayerHasCivic(playerId, PROGRESS_CIVICS.GUILDS);
         -- 晋升阶梯第二级的载体（Database/Leges.sql §3.5：公会 或 本城有 _FULL 建筑）。
         local guilds  = guildsCivic or CityHasBuilding(city, SENIOR_COLONIA_FULL_BUILDING);
@@ -785,9 +820,10 @@ function RRW_UI.GetRankProgress(city, level, owned)
         local lines = {
             BaseMark(owned) .. L('LOC_ROME_PROG_COLONIA_TRADE'),
             BaseMark(owned) .. L('LOC_ROME_PROG_COLONIA_REFUND', pct),
-            Mark(doubled)   .. L('LOC_ROME_PROG_COLONIA_DOUBLE', math.min(specialty, 3)),
+            Mark(doubled)   .. L('LOC_ROME_PROG_COLONIA_DOUBLE', math.min(specialty, need), need),
         };
-        AppendLine(lines, SeniorityNote(playerId, cityId, RRW_UI.RANK_COLONIA, three, doubled));
+        AppendLine(lines, SeniorityNote(playerId, cityId, RRW_UI.RANK_COLONIA,
+                                        specialty >= COLONIA_SPECIALTY_BASE, reduced));
         table.insert(lines, Mark(guilds) .. L('LOC_ROME_PROG_COLONIA_GUILDS'));
         AppendLine(lines, SeniorityFullNote(playerId, cityId, RRW_UI.RANK_COLONIA, guildsCivic, guilds));
         return {
@@ -799,18 +835,20 @@ function RRW_UI.GetRankProgress(city, level, owned)
 
     if level == RRW_UI.RANK_METROPOLIS then
         local pop = (city.GetPopulation ~= nil) and (city:GetPopulation() or 0) or 0;
-        local ten     = pop >= 10;
-        -- 晋升阶梯的载体：专家翻倍修饰符的一份复制挂在它上面（Database/Leges.sql）。
-        local doubled = ten or CityHasBuilding(city, SENIOR_METRO_BUILDING);
+        -- 晋升阶梯的载体：专家翻倍授予的一份 8 人口版挂在它上面（Database/Leges.sql §3.3）。
+        local reduced = CityHasBuilding(city, SENIOR_METRO_BUILDING);
+        local need    = reduced and METRO_POP_SENIOR or METRO_POP_BASE;
+        local doubled = pop >= need;
         local adjCivic = PlayerHasCivic(playerId, PROGRESS_CIVICS.CIVIL_SERVICE);
         -- 晋升阶梯第二级的载体（Database/Leges.sql §3.5：行政部门 或 本城有 _FULL 建筑）。
         local adj = adjCivic or CityHasBuilding(city, SENIOR_METRO_FULL_BUILDING);
         local lines = {
             BaseMark(owned) .. L('LOC_ROME_PROG_METRO_SLOT'),
             BaseMark(owned) .. L('LOC_ROME_PROG_METRO_EXPERT', doubled and 2 or 1),
-            Mark(doubled)   .. L('LOC_ROME_PROG_METRO_DOUBLE', math.min(pop, 10)),
+            Mark(doubled)   .. L('LOC_ROME_PROG_METRO_DOUBLE', math.min(pop, need), need),
         };
-        AppendLine(lines, SeniorityNote(playerId, cityId, RRW_UI.RANK_METROPOLIS, ten, doubled));
+        AppendLine(lines, SeniorityNote(playerId, cityId, RRW_UI.RANK_METROPOLIS,
+                                        pop >= METRO_POP_BASE, reduced));
         table.insert(lines, Mark(adj) .. L('LOC_ROME_PROG_METRO_ADJ'));
         AppendLine(lines, SeniorityFullNote(playerId, cityId, RRW_UI.RANK_METROPOLIS, adjCivic, adj));
         return {

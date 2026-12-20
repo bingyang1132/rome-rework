@@ -330,7 +330,7 @@ RRW.LAW_ENACTED_TURN_TAG = 'RRW_LAW_ENACTED_TURN_';
 RRW.MAX_GOV_TIER_TAG   = 'RRW_MAX_GOV_TIER';
 RRW.RANK_SINCE_TAG     = 'RRW_RANK_SINCE_';
 
-RRW.SENIORITY_TURNS      = 10;   -- 晋升阶梯第一级：在当前等级上满 10 回合 -> 翻倍门槛视为已满足
+RRW.SENIORITY_TURNS      = 10;   -- 晋升阶梯第一级：在当前等级上满 10 回合 -> 翻倍要求降低一档（0.3.1 起）
 RRW.SENIORITY_TURNS_FULL = 20;   -- 晋升阶梯第二级：满 20 回合 -> 该等级靠市政解锁的那一格本城也无需市政
 RRW.LEX_JULIA_POPULATION = 8;    -- 尤利乌斯公民权法：人口 >= 8 的城市各算一个特许市名额
 RRW.COLONIAE_FREE_GRANTS = 3;    -- 殖民法：前 3 座自建城市

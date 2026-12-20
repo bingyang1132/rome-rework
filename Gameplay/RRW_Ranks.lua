@@ -659,6 +659,17 @@ end
 -- 不做增量（与 localization-plan §5.6 对 Urbs 的纪律同源）。
 RRW.MUNI_DOUBLING_BUILDING = 'BUILDING_RRW_MUNI_DISTRICTS_3';
 RRW.MUNI_DOUBLING_THRESHOLD = 3;
+-- 罗马法「晋升阶梯」第一级（0.3.1 起）：资历满 10 回合，翻倍要求降一档 3 -> 2。
+-- UI/Additions/RRW_UI_Utils.lua 的面板读 ExposedMembers.RRW 上这两个常量。
+RRW.MUNI_DOUBLING_THRESHOLD_SENIOR = 2;
+
+-- 本城当前的翻倍要求（区域数，不含市中心）：晋升阶梯资历满 10 回合时 2，否则 3。
+function RRW.GetMuniDoublingThreshold(city)
+    if RRW.IsCitySenior(city, RRW.RANK_MUNICIPIUM) then
+        return RRW.MUNI_DOUBLING_THRESHOLD_SENIOR;
+    end
+    return RRW.MUNI_DOUBLING_THRESHOLD;
+end
 
 local MUNI_DOUBLING_BUILDING_INDEX = nil;
 do
@@ -745,10 +756,9 @@ function RRW.RefreshMunicipiumDoubling(city)
     if buildings == nil then return; end
 
     local has = buildings:HasBuilding(MUNI_DOUBLING_BUILDING_INDEX);
-    -- 罗马法「晋升阶梯」（0.3.0）：自治市资历满 10 回合，这个门槛视为已满足
-    -- （0.3.1 起资历从颁布与获得等级中较晚的一回合起算，见 RRW.GetSeniorityStart）。
-    local qualified = RRW.CountCompletedDistricts(city) >= RRW.MUNI_DOUBLING_THRESHOLD
-                      or RRW.IsCitySenior(city, RRW.RANK_MUNICIPIUM);
+    -- 罗马法「晋升阶梯」：自治市资历满 10 回合，翻倍要求从 3 个区域降到 2 个（0.3.1 起；
+    -- 0.3.0 是「视为满足」）。资历从颁布与获得等级中较晚的一回合起算，见 RRW.GetSeniorityStart。
+    local qualified = RRW.CountCompletedDistricts(city) >= RRW.GetMuniDoublingThreshold(city);
 
     -- 只有自治市及以上才有资格（罗马的城市一律至少自治市，这里是防御性判断：
     -- 城市易主后 ClearAllRankBuildings 会摘掉等级建筑，这栋也要跟着走）。

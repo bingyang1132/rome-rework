@@ -21,7 +21,7 @@
 --      「要放虚拟建筑 / 要一次性授予等级」的那几部：
 --        拉丁权     自治市 + 2 个专业化区域 -> BUILDING_RRW_LAW_LATIN
 --        晋升阶梯   特许市 / 都会资历满 10 回合（从颁布与获得等级中较晚的一回合起算）
---                   -> BUILDING_RRW_SENIOR_COLONIA / _METROPOLIS；
+--                   -> BUILDING_RRW_SENIOR_COLONIA / _METROPOLIS（翻倍要求降一档，Leges.sql §3.2 / §3.3）；
 --                   满 20 回合 -> BUILDING_RRW_SENIOR_COLONIA_FULL / _METROPOLIS_FULL
 --        殖民法     前 3 座自建的非首都城市 -> 特许市 + 豁免标记
 --        安东尼努斯 所有城市 -> 特许市（以后得到的城也是）

@@ -54,8 +54,8 @@ values
 -- 规格与 UA_Ranks.sql 的虚拟建筑一致：InternalOnly = 1、Cost = 0、
 -- PrereqDistrict 留 NULL（不绑区域就不会授予失败）。全部由 Lua 授予 / 摘除。
 --   BUILDING_RRW_LAW_LATIN          拉丁权：自治市 + 2 个专业化区域 -> +1 贸易路线容量
---   BUILDING_RRW_SENIOR_COLONIA     晋升阶梯：特许市资历满 10 回合（翻倍门槛的「或」分支）
---   BUILDING_RRW_SENIOR_METROPOLIS  晋升阶梯：都会资历满 10 回合（专家翻倍）
+--   BUILDING_RRW_SENIOR_COLONIA     晋升阶梯：特许市资历满 10 回合（翻倍要求 3 -> 2 个专业化区域，§3.2）
+--   BUILDING_RRW_SENIOR_METROPOLIS  晋升阶梯：都会资历满 10 回合（专家翻倍要求 10 -> 8 人口，§3.3）
 --   BUILDING_RRW_SENIOR_COLONIA_FULL     晋升阶梯：特许市资历满 20 回合（公会返金翻倍本城无需公会）
 --   BUILDING_RRW_SENIOR_METROPOLIS_FULL  晋升阶梯：都会资历满 20 回合（相邻加成本城无需行政部门）
 --   BUILDING_RRW_LAW_NOVA_ROMA      新罗马：罗马同款系数
@@ -96,7 +96,7 @@ values
 
 
 -- ---------------------------------------------------------------------------
--- 3.2 晋升阶梯 · 特许市：翻倍门槛改成「3 个专业化区域 **或** 资历建筑」
+-- 3.2 晋升阶梯 · 特许市：翻倍门槛改成「3 个专业化区域 **或**（资历建筑 **且** 2 个专业化区域）」
 -- ---------------------------------------------------------------------------
 -- 特许市的返金分四份 25%（UA_Ranks.sql §3.2）：无条件 / 3 专业化区域 / 公会 / 两者都有。
 -- 要改的是两个用到「3 专业化区域」的需求集：
@@ -108,17 +108,25 @@ values
 -- REQUIREMENT_REQUIREMENTSET_IS_MET 是原版需求类型（Base 的 GreatPeople.xml / Leaders.xml 在用，
 -- 参数名 RequirementSetId）。外层仍是 UA_Ranks.sql 的 MODIFIER_SINGLE_CITY_ATTACH_MODIFIER，
 -- 条件挂在外层 Owner 上，与 playbook §4 一致。
+--
+-- 0.3.1（12-20 玩家决定）：资历满 10 回合不再「视为满足」，而是把要求降一档 3 -> 2。
+-- 「3 专业化 或（资历 且 2 专业化）」= 「2 专业化 且（3 专业化 或 资历）」（3 个必然含 2 个），
+-- 所以 TEST_ANY 集合不动，只在两个外层 TEST_ALL 集合里再加一条「2 个专业化区域」
+-- （RRW_REQ_CITY_HAS_2_SPECIALTY_DISTRICTS，与 3 个那条同类型、Amount = 2），不用再套一层集合。
+-- 公会那档（AB）同样跟着变成 2。
 insert or ignore into Requirements
   (RequirementId,                          RequirementType)
 values
   ('RRW_REQ_CITY_HAS_SENIOR_COLONIA',      'REQUIREMENT_CITY_HAS_BUILDING'),
-  ('RRW_REQ_3_SPECIALTY_OR_SENIOR',        'REQUIREMENT_REQUIREMENTSET_IS_MET');
+  ('RRW_REQ_3_SPECIALTY_OR_SENIOR',        'REQUIREMENT_REQUIREMENTSET_IS_MET'),
+  ('RRW_REQ_CITY_HAS_2_SPECIALTY_DISTRICTS', 'REQUIREMENT_CITY_HAS_X_SPECIALTY_DISTRICTS');
 
 insert or ignore into RequirementArguments
   (RequirementId,                          Name,                 Value)
 values
   ('RRW_REQ_CITY_HAS_SENIOR_COLONIA',      'BuildingType',       'BUILDING_RRW_SENIOR_COLONIA'),
-  ('RRW_REQ_3_SPECIALTY_OR_SENIOR',        'RequirementSetId',   'RRW_REQUIRES_3_SPECIALTY_OR_SENIOR');
+  ('RRW_REQ_3_SPECIALTY_OR_SENIOR',        'RequirementSetId',   'RRW_REQUIRES_3_SPECIALTY_OR_SENIOR'),
+  ('RRW_REQ_CITY_HAS_2_SPECIALTY_DISTRICTS', 'Amount',           2);
 
 insert or ignore into RequirementSets
   (RequirementSetId,                       RequirementSetType)
@@ -139,18 +147,62 @@ insert or ignore into RequirementSetRequirements
   (RequirementSetId,                       RequirementId)
 values
   ('RRW_REQUIRES_CITY_HAS_3_SPECIALTY',    'RRW_REQ_3_SPECIALTY_OR_SENIOR'),
-  ('RRW_REQUIRES_3_SPECIALTY_AND_GUILDS',  'RRW_REQ_3_SPECIALTY_OR_SENIOR');
+  ('RRW_REQUIRES_3_SPECIALTY_AND_GUILDS',  'RRW_REQ_3_SPECIALTY_OR_SENIOR'),
+  ('RRW_REQUIRES_CITY_HAS_3_SPECIALTY',    'RRW_REQ_CITY_HAS_2_SPECIALTY_DISTRICTS'),
+  ('RRW_REQUIRES_3_SPECIALTY_AND_GUILDS',  'RRW_REQ_CITY_HAS_2_SPECIALTY_DISTRICTS');
 
 
 -- ---------------------------------------------------------------------------
--- 3.3 晋升阶梯 · 都会：资历建筑自带一份「不看人口」的 _2 专家授予
+-- 3.3 晋升阶梯 · 都会：资历建筑自带一份「8 人口」的 _2 专家授予（0.3.1 起；0.3.0 不看人口）
 -- ---------------------------------------------------------------------------
 -- 都会专家的 _2（翻倍）授予挂在区域上（外层 MODIFIER_CITY_DISTRICTS_ATTACH_MODIFIER，
 -- 内层 Owner 是区域），门槛 RRW_DISTRICT_IS_<X>_AND_CITY_10_POP。
 -- 在区域作用域里判「城里有某栋建筑」没有现成先例，所以不改那个需求集，
--- 而是让资历建筑自己再挂一份同构的授予，门槛只判区域类型（RRW_DISTRICT_IS_<X>，UA_Ranks.sql 已建）。
+-- 而是让资历建筑自己再挂一份同构的授予，门槛是「区域类型 且 本城 8 人口」
+-- （RRW_DISTRICT_IS_<X>_AND_CITY_8_POP，下面新建，与 UA_Ranks.sql 的 _AND_CITY_10_POP 同构，
+-- 只是人口需求换成 RRW_REQ_CITY_HAS_8_POPULATION）：资历满 10 回合，翻倍要求 10 人口降到 8。
 -- 授予的是同一栋 BUILDING_RRW_EXPERT_<X>_2：10 人口与资历两条路都满足时也只有一栋，不会翻两次。
+-- 与 10 人口那份一样是单向棘轮（GRANT_BUILDING_IN_CITY_IGNORE）：授予后人口掉回去、资历建筑撤掉都不收回。
 -- 这栋资历建筑只会出现在都会里（Lua 判 rank >= METROPOLIS）。
+insert or ignore into Requirements
+  (RequirementId,                            RequirementType)
+values
+  ('RRW_REQ_CITY_HAS_8_POPULATION',          'REQUIREMENT_CITY_HAS_X_POPULATION');
+
+insert or ignore into RequirementArguments
+  (RequirementId,                            Name,       Value)
+values
+  ('RRW_REQ_CITY_HAS_8_POPULATION',          'Amount',   8);
+
+insert or ignore into RequirementSets
+  (RequirementSetId,                                    RequirementSetType)
+values
+  ('RRW_DISTRICT_IS_CAMPUS_AND_CITY_8_POP',                'REQUIREMENTSET_TEST_ALL'),
+  ('RRW_DISTRICT_IS_COMMERCIAL_HUB_AND_CITY_8_POP',        'REQUIREMENTSET_TEST_ALL'),
+  ('RRW_DISTRICT_IS_ENCAMPMENT_AND_CITY_8_POP',            'REQUIREMENTSET_TEST_ALL'),
+  ('RRW_DISTRICT_IS_HARBOR_AND_CITY_8_POP',                'REQUIREMENTSET_TEST_ALL'),
+  ('RRW_DISTRICT_IS_HOLY_SITE_AND_CITY_8_POP',             'REQUIREMENTSET_TEST_ALL'),
+  ('RRW_DISTRICT_IS_INDUSTRIAL_ZONE_AND_CITY_8_POP',       'REQUIREMENTSET_TEST_ALL'),
+  ('RRW_DISTRICT_IS_THEATER_AND_CITY_8_POP',               'REQUIREMENTSET_TEST_ALL');
+
+insert or ignore into RequirementSetRequirements
+  (RequirementSetId,                                    RequirementId)
+values
+  ('RRW_DISTRICT_IS_CAMPUS_AND_CITY_8_POP', 'RRW_REQ_DISTRICT_IS_CAMPUS'),
+  ('RRW_DISTRICT_IS_CAMPUS_AND_CITY_8_POP', 'RRW_REQ_CITY_HAS_8_POPULATION'),
+  ('RRW_DISTRICT_IS_COMMERCIAL_HUB_AND_CITY_8_POP', 'RRW_REQ_DISTRICT_IS_COMMERCIAL_HUB'),
+  ('RRW_DISTRICT_IS_COMMERCIAL_HUB_AND_CITY_8_POP', 'RRW_REQ_CITY_HAS_8_POPULATION'),
+  ('RRW_DISTRICT_IS_ENCAMPMENT_AND_CITY_8_POP', 'RRW_REQ_DISTRICT_IS_ENCAMPMENT'),
+  ('RRW_DISTRICT_IS_ENCAMPMENT_AND_CITY_8_POP', 'RRW_REQ_CITY_HAS_8_POPULATION'),
+  ('RRW_DISTRICT_IS_HARBOR_AND_CITY_8_POP', 'RRW_REQ_DISTRICT_IS_HARBOR'),
+  ('RRW_DISTRICT_IS_HARBOR_AND_CITY_8_POP', 'RRW_REQ_CITY_HAS_8_POPULATION'),
+  ('RRW_DISTRICT_IS_HOLY_SITE_AND_CITY_8_POP', 'RRW_REQ_DISTRICT_IS_HOLY_SITE'),
+  ('RRW_DISTRICT_IS_HOLY_SITE_AND_CITY_8_POP', 'RRW_REQ_CITY_HAS_8_POPULATION'),
+  ('RRW_DISTRICT_IS_INDUSTRIAL_ZONE_AND_CITY_8_POP', 'RRW_REQ_DISTRICT_IS_INDUSTRIAL_ZONE'),
+  ('RRW_DISTRICT_IS_INDUSTRIAL_ZONE_AND_CITY_8_POP', 'RRW_REQ_CITY_HAS_8_POPULATION'),
+  ('RRW_DISTRICT_IS_THEATER_AND_CITY_8_POP', 'RRW_REQ_DISTRICT_IS_THEATER'),
+  ('RRW_DISTRICT_IS_THEATER_AND_CITY_8_POP', 'RRW_REQ_CITY_HAS_8_POPULATION');
+
 insert or replace into BuildingModifiers
   (BuildingType,                       ModifierId)
 values
@@ -187,13 +239,13 @@ values
 insert or replace into Modifiers
   (ModifierId,                                ModifierType,                                          OwnerRequirementSetId)
 values
-  ('RRW_SENIOR_METRO_EXPERT_CAMPUS',          'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_CAMPUS'),
-  ('RRW_SENIOR_METRO_EXPERT_COMMERCIAL_HUB',  'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_COMMERCIAL_HUB'),
-  ('RRW_SENIOR_METRO_EXPERT_ENCAMPMENT',      'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_ENCAMPMENT'),
-  ('RRW_SENIOR_METRO_EXPERT_HARBOR',          'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_HARBOR'),
-  ('RRW_SENIOR_METRO_EXPERT_HOLY_SITE',       'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_HOLY_SITE'),
-  ('RRW_SENIOR_METRO_EXPERT_INDUSTRIAL_ZONE', 'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_INDUSTRIAL_ZONE'),
-  ('RRW_SENIOR_METRO_EXPERT_THEATER',         'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_THEATER');
+  ('RRW_SENIOR_METRO_EXPERT_CAMPUS',          'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_CAMPUS_AND_CITY_8_POP'),
+  ('RRW_SENIOR_METRO_EXPERT_COMMERCIAL_HUB',  'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_COMMERCIAL_HUB_AND_CITY_8_POP'),
+  ('RRW_SENIOR_METRO_EXPERT_ENCAMPMENT',      'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_ENCAMPMENT_AND_CITY_8_POP'),
+  ('RRW_SENIOR_METRO_EXPERT_HARBOR',          'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_HARBOR_AND_CITY_8_POP'),
+  ('RRW_SENIOR_METRO_EXPERT_HOLY_SITE',       'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_HOLY_SITE_AND_CITY_8_POP'),
+  ('RRW_SENIOR_METRO_EXPERT_INDUSTRIAL_ZONE', 'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_INDUSTRIAL_ZONE_AND_CITY_8_POP'),
+  ('RRW_SENIOR_METRO_EXPERT_THEATER',         'MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE',  'RRW_DISTRICT_IS_THEATER_AND_CITY_8_POP');
 
 insert or replace into ModifierArguments
   (ModifierId,                                Name,             Value)
