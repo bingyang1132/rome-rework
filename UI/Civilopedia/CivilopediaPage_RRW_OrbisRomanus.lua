@@ -133,7 +133,8 @@ local function RenderLaw(page)
     end);
 
     -- 两部法律按 Slot 依次排开，结构完全相同（与颁布弹窗的卡片同序）：
-    -- 标题只写法律名称（栏目窄，长标题会溢出）；正文第一段「拉丁名 · 年份」，然后效果、改写的规则、史实。
+    -- 标题只写法律名称（栏目窄，长标题会溢出）；正文第一段「拉丁名 · 年份」，然后效果、史实。
+    -- 「改写：……」那段（RuleTag）不放进百科（0.3.1 玩家反馈：对玩家没用）；颁布弹窗的卡片仍显示它。
     -- 百科不标本地玩家颁布了哪一部（那在颁布弹窗和总览面板的铜表格上看）。
     local laws = {};
     if GameInfo.RRW_Laws ~= nil then
@@ -146,7 +147,7 @@ local function RenderLaw(page)
     for _, law in ipairs(laws) do
         AddChapter(L(law.NameTag), {
             L(law.LatinTag) .. '  ·  ' .. L(law.YearTag),
-            L(law.EffectTag), L(law.RuleTag), L(law.HistoryTag) });
+            L(law.EffectTag), L(law.HistoryTag) });
     end
 end
 

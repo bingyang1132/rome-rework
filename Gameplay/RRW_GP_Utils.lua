@@ -320,11 +320,13 @@ end
 -- 玩家 property：
 --   RRW_LAW_STAGE_<n>       该阶已颁布的 LawType（字符串）；nil = 未颁布
 --   RRW_LAW_STAGE_OPEN_<n>  1 = 该阶已开放（达成过触发条件，永不回收）
+--   RRW_LAW_ENACTED_TURN_<n> 该阶颁布的回合（0.3.1 起；RRW_Leges.lua 颁布时写，旧存档在回合开始补记）
 --   RRW_MAX_GOV_TIER        曾经达到过的最高政体层级（阶 1..4 的触发条件看它，不看当前政体）
 -- 城市 property：
---   RRW_RANK_SINCE_<level>  获得该等级的回合（晋升阶梯的资历起点）
+--   RRW_RANK_SINCE_<level>  获得该等级的回合（晋升阶梯资历起点的一半，另一半是颁布回合，见 GetSeniorityStart）
 RRW.LAW_STAGE_TAG      = 'RRW_LAW_STAGE_';
 RRW.LAW_STAGE_OPEN_TAG = 'RRW_LAW_STAGE_OPEN_';
+RRW.LAW_ENACTED_TURN_TAG = 'RRW_LAW_ENACTED_TURN_';
 RRW.MAX_GOV_TIER_TAG   = 'RRW_MAX_GOV_TIER';
 RRW.RANK_SINCE_TAG     = 'RRW_RANK_SINCE_';
 
@@ -369,6 +371,15 @@ function RRW.HasLaw(playerId, lawType)
     return RRW.GetEnactedLaw(playerId, row.Stage) == lawType;
 end
 
+-- 这部法律颁布的回合。没颁布、或已颁布但没有记录（0.3.0 及更早的存档，回合开始时由
+-- RRW_Leges.BackfillLawEnactedTurns 补记）时返回 nil。
+function RRW.GetLawEnactedTurn(playerId, lawType)
+    if not RRW.HasLaw(playerId, lawType) then return nil; end
+    local turn = RRW.GetPlayerProperty(playerId, RRW.LAW_ENACTED_TURN_TAG .. RRW.Laws[lawType].Stage);
+    if type(turn) ~= 'number' then return nil; end
+    return turn;
+end
+
 function RRW.IsLawStageOpen(playerId, stage)
     local player = Players[playerId];
     if not player then return false; end
@@ -387,23 +398,39 @@ function RRW.GetTierForGovernment(governmentId)
     return 0;
 end
 
--- 资历起点。没有记录（0.2.x 的旧存档）时返回 nil，由 RRW_Ranks.RefreshPlayer 补记为当前回合。
+-- 获得该等级的回合。没有记录（0.2.x 的旧存档）时返回 nil，由 RRW_Ranks.RefreshPlayer 补记为当前回合。
+-- 只表示「获得等级」；晋升阶梯的资历起点另见 GetSeniorityStart，不要拿这个直接判资历。
 function RRW.GetRankSince(city, level)
     if city == nil then return nil; end
     return city:GetProperty(RRW.RANK_SINCE_TAG .. level);
 end
 
--- 晋升阶梯：本城已颁布晋升阶梯、等级 >= level、并在 level 上满 turns 回合
+-- 晋升阶梯的资历起点（0.3.1，12-20 玩家决定）= max(颁布晋升阶梯的回合, 获得该等级的回合)：
+-- 资历从颁布之后才开始算，早就是这一级的城（首都等）不会颁布当回合就满。
+-- 10 回合档与 20 回合档都用它；IsCitySenior 与 GetSeniorityById 只从这里取起点。
+-- 获得等级的回合没有记录时返回 nil（不满资历）。
+-- 已颁布但没有颁布回合记录（0.3.0 的存档，回合开始时才补记）时按当前回合算 ——
+-- 补记也写当前回合，所以补记前后都不会提前判满（保守：不追溯）。
+function RRW.GetSeniorityStart(city, level)
+    if city == nil then return nil; end
+    local since = RRW.GetRankSince(city, level);
+    if since == nil then return nil; end
+    local enacted = RRW.GetLawEnactedTurn(city:GetOwner(), 'RRW_LAW_CURSUS_HONORUM')
+                    or Game.GetCurrentGameTurn();
+    return math.max(since, enacted);
+end
+
+-- 晋升阶梯：本城已颁布晋升阶梯、等级 >= level、并自资历起点起满 turns 回合
 -- （turns 省略时 = SENIORITY_TURNS，即第一级的 10 回合）。
--- 「满 10 回合」= 获得等级的回合 + 10 <= 当前回合。
+-- 「满 10 回合」= 资历起点 + 10 <= 当前回合；起点见 GetSeniorityStart。
 function RRW.IsCitySenior(city, level, turns)
     if city == nil then return false; end
     local ownerId = city:GetOwner();
     if not RRW.HasLaw(ownerId, 'RRW_LAW_CURSUS_HONORUM') then return false; end
     if RRW.GetCityRank(city) < level then return false; end
-    local since = RRW.GetRankSince(city, level);
-    if since == nil then return false; end
-    return since + (turns or RRW.SENIORITY_TURNS) <= Game.GetCurrentGameTurn();
+    local start = RRW.GetSeniorityStart(city, level);
+    if start == nil then return false; end
+    return start + (turns or RRW.SENIORITY_TURNS) <= Game.GetCurrentGameTurn();
 end
 
 -- 晋升阶梯第二级：满 SENIORITY_TURNS_FULL（20）回合，该等级「靠市政解锁的那一格」本城无需市政：
@@ -418,7 +445,7 @@ end
 -- 返回 (enacted, turnsLeft)：
 --   enacted   = 本城城主已颁布晋升阶梯
 --   turnsLeft = 还差几回合满资历（0 = 已满）；本城尚未获得这一级、或没有资历记录时为 nil
--- 判据与 IsCitySenior 同一套（起点 + SENIORITY_TURNS <= 当前回合），UI 不另写一份公式。
+-- 判据与 IsCitySenior 同一套（GetSeniorityStart 起点 + SENIORITY_TURNS <= 当前回合），UI 不另写一份公式。
 -- 真正的翻倍以效果载体为准（自治市 BUILDING_RRW_MUNI_DISTRICTS_3，特许市 / 都会
 -- BUILDING_RRW_SENIOR_*），这里只给 UI 写「已由晋升阶梯满足 / 还差 n 回合」用。
 function RRW.GetSeniorityById(playerId, cityId, level, turns)
@@ -426,9 +453,9 @@ function RRW.GetSeniorityById(playerId, cityId, level, turns)
     if city == nil or level == nil then return false, nil; end
     if not RRW.HasLaw(city:GetOwner(), 'RRW_LAW_CURSUS_HONORUM') then return false, nil; end
     if RRW.GetCityRank(city) < level then return true, nil; end
-    local since = RRW.GetRankSince(city, level);
-    if since == nil then return true, nil; end
-    local left = since + (turns or RRW.SENIORITY_TURNS) - Game.GetCurrentGameTurn();
+    local start = RRW.GetSeniorityStart(city, level);
+    if start == nil then return true, nil; end
+    local left = start + (turns or RRW.SENIORITY_TURNS) - Game.GetCurrentGameTurn();
     if left < 0 then left = 0; end
     return true, left;
 end

@@ -745,7 +745,8 @@ function RRW.RefreshMunicipiumDoubling(city)
     if buildings == nil then return; end
 
     local has = buildings:HasBuilding(MUNI_DOUBLING_BUILDING_INDEX);
-    -- 罗马法「晋升阶梯」（0.3.0）：自治市资历满 10 回合，这个门槛视为已满足。
+    -- 罗马法「晋升阶梯」（0.3.0）：自治市资历满 10 回合，这个门槛视为已满足
+    -- （0.3.1 起资历从颁布与获得等级中较晚的一回合起算，见 RRW.GetSeniorityStart）。
     local qualified = RRW.CountCompletedDistricts(city) >= RRW.MUNI_DOUBLING_THRESHOLD
                       or RRW.IsCitySenior(city, RRW.RANK_MUNICIPIUM);
 
@@ -782,6 +783,10 @@ function RRW.RefreshPlayer(playerId)
     if player == nil then return; end
     local cities = player:GetCities();
     if cities == nil then return; end
+
+    -- 0.3.0 存档的罗马法颁布回合，要在下面的自治市翻倍刷新（晋升阶梯资历）之前补好。
+    -- 定义在 RRW_Leges.lua（加载在本文件之后，运行时已就绪）。
+    if RRW.BackfillLawEnactedTurns ~= nil then RRW.BackfillLawEnactedTurns(playerId); end
 
     for _, city in cities:Members() do
         RRW.GrantRanksUpTo(city, RRW.RANK_MUNICIPIUM);

@@ -36,7 +36,7 @@ insert or replace into EnglishText (Tag, Text) values
   ("LOC_RRW_PEDIA_QUOTA_1",                       "{LOC_ROME_TIER_COLONIA_NAME} grants: half the number of cities you own, rounded up."),
   ("LOC_RRW_PEDIA_QUOTA_2",                       "{LOC_ROME_TIER_METROPOLIS_NAME} grants depend on the tier of your current government: 1 before a tiered government, then 2, 3, 4 and 5 for Tier 1 to Tier 4."),
   ("LOC_RRW_PEDIA_QUOTA_3",                       "Cities with a higher rank also count against the grants of every rank below it. If your grants drop (fewer cities, or a lower-tier government), ranks already granted are kept; you just cannot promote more until grants free up again. You are notified whenever new grants become available."),
-  ("LOC_RRW_PEDIA_QUOTA_4",                       "Some Roman laws change these rules. Each law's page says what it rewrites."),
+  ("LOC_RRW_PEDIA_QUOTA_4",                       "Some Roman laws change these rules; see the Roman Law pages."),
 
   -- 概览：罗马法
   ("LOC_RRW_PEDIA_LEGES_1",                       "Roman Law comes in five stages. Each stage opens when you:[NEWLINE]{LOC_RRW_LEGES_STAGE_0_NAME}: {LOC_RRW_LEGES_STAGE_0_CONDITION}[NEWLINE]{LOC_RRW_LEGES_STAGE_1_NAME}: {LOC_RRW_LEGES_STAGE_1_CONDITION}[NEWLINE]{LOC_RRW_LEGES_STAGE_2_NAME}: {LOC_RRW_LEGES_STAGE_2_CONDITION}[NEWLINE]{LOC_RRW_LEGES_STAGE_3_NAME}: {LOC_RRW_LEGES_STAGE_3_CONDITION}[NEWLINE]{LOC_RRW_LEGES_STAGE_4_NAME}: {LOC_RRW_LEGES_STAGE_4_CONDITION}"),
@@ -83,7 +83,7 @@ insert or replace into LocalizedText (Language, Tag, Text) values
   ("zh_Hans_CN",  "LOC_RRW_PEDIA_QUOTA_1",                       "「{LOC_ROME_TIER_COLONIA_NAME}」名额：拥有城市数的一半，向上取整。"),
   ("zh_Hans_CN",  "LOC_RRW_PEDIA_QUOTA_2",                       "「{LOC_ROME_TIER_METROPOLIS_NAME}」名额看当前政体的级别：采用分级政体之前 1 个，一级至四级政体分别 2、3、4、5 个。"),
   ("zh_Hans_CN",  "LOC_RRW_PEDIA_QUOTA_3",                       "高等级的城市同时占用其下每个等级的名额。名额变少时（城市减少，或换成较低级的政体），已授予的等级照样保留，只是要等名额空出来才能继续晋升。获得新名额时会收到通知。"),
-  ("zh_Hans_CN",  "LOC_RRW_PEDIA_QUOTA_4",                       "部分罗马法会改写这些规则，改写了什么见各条法律所在的页面。"),
+  ("zh_Hans_CN",  "LOC_RRW_PEDIA_QUOTA_4",                       "部分罗马法会改变这些规则，见各阶罗马法页面。"),
 
   -- 概览：罗马法
   ("zh_Hans_CN",  "LOC_RRW_PEDIA_LEGES_1",                       "罗马法共五阶，各在以下时机开放：[NEWLINE]{LOC_RRW_LEGES_STAGE_0_NAME}：{LOC_RRW_LEGES_STAGE_0_CONDITION}[NEWLINE]{LOC_RRW_LEGES_STAGE_1_NAME}：{LOC_RRW_LEGES_STAGE_1_CONDITION}[NEWLINE]{LOC_RRW_LEGES_STAGE_2_NAME}：{LOC_RRW_LEGES_STAGE_2_CONDITION}[NEWLINE]{LOC_RRW_LEGES_STAGE_3_NAME}：{LOC_RRW_LEGES_STAGE_3_CONDITION}[NEWLINE]{LOC_RRW_LEGES_STAGE_4_NAME}：{LOC_RRW_LEGES_STAGE_4_CONDITION}"),
@@ -92,7 +92,7 @@ insert or replace into LocalizedText (Language, Tag, Text) values
 
   -- 等级页
   ("zh_Hans_CN",  "LOC_RRW_PEDIA_URBS_OBTAIN",                   "只有 [ICON_Capital] 首都能成为「{LOC_ROME_TIER_URBS_NAME}」，且自动获得。它同时拥有其下三个等级，并占用一个「{LOC_ROME_TIER_COLONIA_NAME}」名额和一个「{LOC_ROME_TIER_METROPOLIS_NAME}」名额。"),
-  ("zh_Hans_CN",  "LOC_RRW_PEDIA_SEE_OVERVIEW",                  "名额怎么算见「概览」页；会改写名额规则的法律见各阶罗马法页面。"),
+  ("zh_Hans_CN",  "LOC_RRW_PEDIA_SEE_OVERVIEW",                  "名额怎么算见「概览」页；会改变名额规则的法律见各阶罗马法页面。"),
 
   -- 百科脚本（UI/Civilopedia/CivilopediaPage_RRW_OrbisRomanus.lua）右栏
   ("zh_Hans_CN",  "LOC_RRW_PEDIA_RANK_BOX",                      "城市等级"),

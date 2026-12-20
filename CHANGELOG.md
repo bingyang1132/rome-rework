@@ -1542,3 +1542,25 @@ modinfo `version` 3 → 4。测试版：规则和数值可能还会调整；本�
   资历满足时补一行「已由晋升阶梯解锁：在本等级满 20 回合，本城无需该市政」，颁布了未满时写还差几回合。
   新文本 `LOC_RRW_LEGES_SENIOR_FULL_MET` / `_WAIT` / `_LATER`（中英）。晋升阶梯的效果与改写规则文本同步改成两级。
 - 百科：右栏等级列表的「名称 · 拉丁名」在两者本地化结果相同时只显示一次（英文下不再是「Municipium · Municipium」）。
+
+---
+
+## 0.3.1（测试版，2026-12-20）—— 晋升阶梯从颁布起算；百科去掉「改写」
+
+modinfo `version` 4 → 5。
+
+### 这一版有什么变化（玩家版）
+
+- **晋升阶梯的资历从颁布起算**：此前按城市获得等级的回合算，首都等早就是这一级的城市一颁布就满 10 / 20 回合。现在从「颁布晋升阶梯」与「获得该等级」中较晚的一回合起算，10 回合与 20 回合两档都是。0.3.0 的存档读档后，从下一个回合开始重新计算（已经生效的晋升阶梯效果会先撤掉，满回合后再生效）。
+- **百科的罗马法页面去掉「改写：……」一段**：只保留效果与史实。颁布窗口的卡片不变。
+
+### 实现
+
+- 颁布任何一阶罗马法时记下回合：玩家属性 `RRW_LAW_ENACTED_TURN_<阶>`（`RRW_Leges.lua` 的 `EnactLawInternal`）。
+- 资历起点单一来源 `RRW.GetSeniorityStart(city, level)` = max(颁布回合, `RRW_RANK_SINCE_<level>`)；
+  `RRW.IsCitySenior` / `IsCitySeniorFull` / `GetSeniorityById` 都改用它，总览面板「还差 n 回合」随之变化。`RRW.GetRankSince` 语义不变（获得等级的回合）。
+- 旧存档：已颁布但没有颁布回合的阶，由 `RRW.BackfillLawEnactedTurns` 在回合开始补记为当前回合（`RRW_Ranks.RefreshPlayer` 开头一次，`RRW_Leges` 回合开始刷新再兜底一次；保守、不追溯，与 `BackfillRankSince` 同一做法）。
+  补记之前（读档当回合）起点按当前回合算，不会提前判满。
+- 文本：`LOC_RRW_LAW_CURSUS_HONORUM_EFFECT` 中英写明「颁布后……从颁布与获得该等级中较晚的一回合起算」；
+  面板的 `LOC_RRW_LEGES_SENIOR_MET` / `_FULL_MET` 写成「颁布后在本等级满 n 回合」。
+- 百科：`CivilopediaPage_RRW_OrbisRomanus.lua` 不再引用 `RuleTag`；概览「名额」一节与等级页里「改写了什么见各条法律页面」的说法改为「会改变这些规则，见各阶罗马法页面」。

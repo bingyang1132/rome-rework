@@ -20,7 +20,8 @@
 --      自治市的资历在 RRW_Ranks.lua 的 RefreshMunicipiumDoubling。本文件负责的是
 --      「要放虚拟建筑 / 要一次性授予等级」的那几部：
 --        拉丁权     自治市 + 2 个专业化区域 -> BUILDING_RRW_LAW_LATIN
---        晋升阶梯   特许市 / 都会资历满 10 回合 -> BUILDING_RRW_SENIOR_COLONIA / _METROPOLIS；
+--        晋升阶梯   特许市 / 都会资历满 10 回合（从颁布与获得等级中较晚的一回合起算）
+--                   -> BUILDING_RRW_SENIOR_COLONIA / _METROPOLIS；
 --                   满 20 回合 -> BUILDING_RRW_SENIOR_COLONIA_FULL / _METROPOLIS_FULL
 --        殖民法     前 3 座自建的非首都城市 -> 特许市 + 豁免标记
 --        安东尼努斯 所有城市 -> 特许市（以后得到的城也是）
@@ -32,6 +33,7 @@
 -- property（跨文件契约；UI/Additions/RRW_UI_Utils.lua 读它们）
 -- ---------------------------------------------------------------------------
 --   玩家  RRW_LAW_STAGE_<n>        已颁布的 LawType
+--         RRW_LAW_ENACTED_TURN_<n> 该阶颁布的回合（0.3.1 起；旧存档由 BackfillLawEnactedTurns 补记）
 --         RRW_LAW_STAGE_OPEN_<n>   1 = 已开放
 --         RRW_LAW_NOTIFIED_<n>     1 = 这个阶的通知已经发过
 --         RRW_LAW_SEAT_<n>_<k>     系数座城市 id；-1 = 空
@@ -41,6 +43,7 @@
 --         RRW_LEGACY_MIGRATED      1 = 0.2.x 旧存档的迁移已经做过
 --   城市  RRW_COLONIA_EXEMPT       1 = 殖民法授予，不占特许市名额
 --         RRW_RANK_SINCE_<level>   获得该等级的回合（RRW_Ranks.GrantRankBuilding 记）
+--   晋升阶梯的资历起点 = max(颁布回合, 获得等级回合)，见 RRW_GP_Utils.GetSeniorityStart。
 -- ===========================================================================
 
 ExposedMembers.RRW = ExposedMembers.RRW or {};
@@ -447,6 +450,25 @@ local function MigrateLegacySave(playerId)
     player:SetProperty(LEGACY_MIGRATED_TAG, 1);
 end
 
+-- 0.3.0 的存档里没有颁布回合（RRW_LAW_ENACTED_TURN_<n>，0.3.1 起颁布时写）：
+-- 从读档后第一次刷新算起（保守：不追溯，晋升阶梯要从这一回合起再满 10 / 20 回合才生效）。
+-- 照 RRW_Ranks.BackfillRankSince 的做法；所有阶通用，目前只有晋升阶梯读它。
+-- RRW_Ranks.RefreshPlayer 开头调一次（回合开始时它先跑，自治市翻倍刷新之前就要补好），
+-- 本文件的回合开始刷新再调一次兜底。
+function RRW.BackfillLawEnactedTurns(playerId)
+    local player = Players[playerId];
+    if player == nil then return; end
+    local turn = nil;
+    for stage = 0, RRW.LAW_STAGE_COUNT - 1 do
+        if RRW.GetEnactedLaw(playerId, stage) ~= nil
+           and player:GetProperty(RRW.LAW_ENACTED_TURN_TAG .. stage) == nil then
+            turn = turn or Game.GetCurrentGameTurn();
+            player:SetProperty(RRW.LAW_ENACTED_TURN_TAG .. stage, turn);
+            print("RRW_Leges: 旧存档没有阶 " .. stage .. " 的颁布回合，补记为第 " .. turn .. " 回合（玩家 " .. playerId .. "）");
+        end
+    end
+end
+
 
 -- ===========================================================================
 -- 玩家级刷新
@@ -620,6 +642,7 @@ EnactLawInternal = function(playerId, stage, slot, cityId)
     end
 
     RRW.SetPlayerProperty(playerId, RRW.LAW_STAGE_TAG .. stage, row.LawType);
+    RRW.SetPlayerProperty(playerId, RRW.LAW_ENACTED_TURN_TAG .. stage, Game.GetCurrentGameTurn());
     print("RRW_Leges: 玩家 " .. playerId .. " 颁布 " .. row.LawType);
 
     ApplyLawOnEnact(playerId, row, cityId);
@@ -657,6 +680,7 @@ end
 function RRW.OnTurnStarted_Leges(playerId)
     MigrateLegacySave(playerId);   -- 非罗马也要扫：旗标建筑会随城市易主
     if not RRW.IsRome(playerId) then return; end
+    RRW.BackfillLawEnactedTurns(playerId);
     RRW.RefreshLawStages(playerId);
     RRW.RefreshLawsForPlayer(playerId);
 end
