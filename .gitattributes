@@ -1,0 +1,11 @@
+# 二进制资源，绝不做行尾转换
+*.dds   binary
+*.png   binary
+*.blp   binary
+
+# 文本文件统一 UTF-8 无 BOM（.modinfo 例外，它必须带 BOM —— git 不碰 BOM，只碰行尾）
+*.sql       text
+*.xml       text
+*.lua       text
+*.modinfo   text
+*.md        text

@@ -1,0 +1,59 @@
+-- 罗马重做：罗马共同体 —— UD 水渠（DISTRICT_BATH）
+-- 归属任务：T3（水渠）。criteria = Expansion2，LoadOrder 20000。
+--
+-- ===========================================================================
+-- 本文件**故意是纯注释、零语句**。不要往里塞东西来「填满」它。
+-- ===========================================================================
+-- spec §7.1 只授权一件事：保留水渠现有全部效果，新增「可立即建造完成」。
+-- 「立即完成」是 city:GetBuildQueue():FinishProgress()，纯原版 Lua API，
+-- 数据库侧无对应表、无对应 Modifier，所以 SQL 一行都不需要：
+--   * 不需要新 Modifier —— 原版没有「区域立即完成」这种 EffectType；
+--   * 不需要 requirement —— 罗马判定在 Lua 里用 RRW.IsRome(playerId)，
+--     不走 Database/Requirements.sql 的 RRW_PLAYER_IS_ROME；
+--   * 不需要改 Districts / DistrictModifiers —— 「保留现有全部效果」= 一个数值都不动。
+-- 文本追加句也不在这里：原版态在 Texts/Texts.sql，HD / JNR 态在 Texts/Text_HD.sql。
+-- modinfo 已登记本文件（RRW_DATABASE 组），保留它作为 T3 的落脚点，不要删。
+--
+-- ===========================================================================
+-- Lua 钩子放在哪 —— 待主 agent 合并（T3 不落盘，避免与 T1 抢同一个文件）
+-- ===========================================================================
+-- T3 已把水渠立即完成的 Lua 写成一段完整代码块交在任务报告里。合并位置：
+--
+--     文件：Gameplay/RRW_Ranks.lua
+--     位置：**文件末尾**，且必须在 T1 的自治市区域进度钩子
+--           （Events.CityProductionChanged.Add(RRW.OnCityProductionChanged_Rank33) 之类）
+--           **注册之后**。
+--
+-- 为什么是这个顺序（spec §7.1 / localization-plan §7.1）：
+--   两个钩子都挂 Events.CityProductionChanged。Civ6 按注册先后依次回调，
+--   所以先跑区域进度加成（RRW.CityAddProgressPercentage，内部
+--   min(cost*pct/100, cost-progress) 保证不溢出），再跑 FinishProgress() 直接补满。
+--   反过来的话 FinishProgress() 先把区域做完，那一发就打在下一个建造项目上了
+--   —— 那是 bug，不是「浪费锤」。
+--
+-- 依赖：Gameplay/RRW_GP_Utils.lua 必须先加载（modinfo 里它排在 RRW_Ranks.lua 前面）。
+--       代码块用到 RRW.IsRome 与 RRW.GetCurrentlyBuilding，两个都已就绪。
+--
+-- 若 Phase 2 给水渠单开了 Gameplay/RRW_Bath.lua，则该文件必须登记在
+-- RRW_SCRIPTS_GAMEPLAY 组里 RRW_Ranks.lua 之后，顺序结论同上。
+--
+-- ===========================================================================
+-- 「HD/JNR 动过浴场，我们要不要管」—— 已查实库，结论：不用管
+-- ===========================================================================
+-- localization-plan §7.1 说「HD 删了 BATH_ADDAMENITIES、加了 Aqueduct_Self_Food」。
+-- 实库核过之后，这个说法要修正两点：
+--   a) 删 BATH_ADDAMENITIES 的有两处：
+--        Civ6HarmonyInDiversity/UpdateDataBase/DL_Districts.sql:217
+--        HD_DistrictsDiversity/Database/aqueduct.sql:35
+--      但**浴场的 +1 宜居度并没有丢**：合并后 DISTRICT_BATH 挂的是 AQUEDUCT_ADDAMENITIES。
+--      DebugGameplay.sqlite 实测 DistrictModifiers(DISTRICT_BATH) =
+--        AQUEDUCT_ADDAMENITIES / AQUEDUCT_GEOTHERMAL_SCIENCE /
+--        AQUEDUCT_MOUNTAIM_PRODUCTION / BATH_ADJUST_INSIDE_BUILDINGS_PRODUCTION_SPEED
+--      （内部建筑 +100% 建造速度也由 aqueduct.sql:40 重新挂了回去，没丢。）
+--   b) Aqueduct_Self_Food（自相邻 +1 食物）确实由 HD 加在浴场上
+--      （Civ6HarmonyInDiversity/UpdateDataBase/DL_DistrictAdjacency.sql:37），
+--      实测 District_Adjacencies(DISTRICT_BATH) = Aqueduct_Self_Food。
+--
+-- 也就是说上游没有把浴场改残，没有需要我们「补回来」的东西。
+-- 何况补回来就是改平衡数值，超出 spec §7.1「保留现有全部效果」的授权范围。
+-- 若设计方日后真要动这两项，写在 Database/HD_Adapt.sql，不要写在本文件。

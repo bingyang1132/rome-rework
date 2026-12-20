@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  罗马重做：罗马共同体 —— 左上角启动栏图标
+  归属任务：T4（UI 三处），spec §4.4(2)「必做」。
+  注册：<AddUserInterfaces> Context=InGame + <Files>；同名 .lua 只进 <Files>。
+
+  照抄源：mayaRework 的 UI/Additions/GreatPeopleMRLCPopup_Button.xml。
+  结构逐项对齐（spec §4.4(2) 点名要这三件）：
+    1) Texture="LaunchBar_Hook_GreatPeopleButton" 的 49x49 Button
+       （已核：Base/Assets/UI/LaunchBar.xml 的 GreatPeopleButton 用的就是这张，49x49）
+    2) 内嵌一张 <Image> 作图标 —— 走**图集** ICON_RRW_LAUNCHBAR（ATLAS_RRW_ICONS index 0）
+
+  **图标为什么改走图集：** 一开始写的是 Texture="RRW_LaunchBar.dds"（50x50 的散装贴图）
+  配 Size="35,35"，实机表现是图标偏移且被按钮的圆形边框裁掉 —— Texture 按原生尺寸绘制，
+  50 塞进 35 的 Image 里溢出部分被裁，且裁切不居中。
+  改用 Icon= 走图集后，引擎按 Size 命中已声明的档位（我们有 32/40/50/100/256），
+  取的就是那一档的原生像素，不存在缩放与裁切。这里用 40，在 49x49 的 hook 按钮里
+  四周留出边框。
+  散装的 Textures/RRW_LaunchBar.dds 仍随包发布（modinfo 已登记），暂时没有引用点。
+    3) 一个 <Label String="[ICON_New]" Hidden="1"> 的角标
+
+  **角标才是真正的防呆**（spec §4.4(2)）：名额没用完就一直挂着，而通知会被玩家划掉。
+
+  紫色：spec §4.4(3) 的表里说启动栏图标可以 Image:SetColor 代码染色，前提是 T5 给一张
+  灰度图。**实际是全彩图**（Art/rrw_*.py：金色桂冠 + 象牙浮雕罗马体 R，
+  透明底），金与象牙已经在贴图里了，再染一遍只会把颜色压脏。
+  所以 .lua 里不染色，只保留一处注释说明。这一点写进了交付报告。
+-->
+<Context Name="RRW_RomeRank_LaunchButton" FontStyle="Stroke">
+
+	<Instance Name="RRW_RankLaunchItem">
+		<Button ID="RRW_RankLaunchButton" Anchor="L,C" Size="49,49" Texture="LaunchBar_Hook_GreatPeopleButton" Style="ButtonNormalText" StateOffsetIncrement="0,0">
+			<Image ID="RRW_RankLaunchIcon" Anchor="C,C" Offset="0,0" Size="40,40" Icon="ICON_RRW_LAUNCHBAR" Hidden="0"/>
+			<Label ID="RRW_RankLaunchAlert" String="[ICON_New]" Anchor="R,T" AnchorSide="O,O" Offset="-18,-18" Hidden="1"/>
+		</Button>
+	</Instance>
+
+</Context>

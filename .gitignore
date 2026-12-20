@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# 美术原图和生成管线不进仓库。游戏只读 Textures/ 下的成品 .dds；
+# Art/ 下的 Blender 渲染、切图与打包脚本由作者本地保管。
+# 美术资源的许可见 LICENSE-ART（CC BY-NC-ND 4.0）。
+*.png
+Art/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Tools/package.py 的产物
+dist/

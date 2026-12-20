@@ -1,0 +1,40 @@
+Art assets license / 美术资源许可
+
+Copyright (c) 2026 机动战士高俅
+
+All art assets in this repository and in the released mod packages are
+licensed under the Creative Commons Attribution-NonCommercial-NoDerivatives
+4.0 International License (CC BY-NC-ND 4.0):
+
+    https://creativecommons.org/licenses/by-nc-nd/4.0/
+    Legal code: https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode
+
+"Art assets" means every image file in this project, including but not
+limited to the textures under Textures/ (*.dds) and any artwork derived from
+the original source images kept by the author.
+
+The MIT License in LICENSE covers the code and text only (SQL, XML, Lua,
+Python and documentation). It does not cover the art assets.
+
+In short (the legal code above is what applies):
+  - You may share the art assets unmodified, for non-commercial purposes,
+    with attribution ("Rome: Orbis Romanus" by 机动战士高俅, link to
+    https://github.com/bingyang1132/rome-rework).
+  - You may not use them commercially.
+  - You may not distribute modified or derived versions of them.
+
+----------------------------------------------------------------------------
+
+本仓库及发布包中的全部美术资源采用「知识共享 署名-非商业性使用-禁止演绎 4.0 国际」
+许可协议（CC BY-NC-ND 4.0），以上方法律文本为准。
+
+「美术资源」指本项目中的全部图片文件，包括但不限于 Textures/ 下的 .dds 贴图，
+以及由作者保管的原图衍生出的任何美术作品。
+
+LICENSE 中的 MIT 许可只覆盖代码与文本（SQL、XML、Lua、Python 与文档），不覆盖美术资源。
+
+简要说明（以法律文本为准）：
+  - 可以在非商业用途下原样转载，须署名（「罗马重做：罗马共同体」，作者 机动战士高俅，
+    并附 https://github.com/bingyang1132/rome-rework）；
+  - 不得用于商业用途；
+  - 不得分发修改或二次创作后的版本。

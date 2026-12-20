@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  罗马重做：罗马共同体 —— UI 专有 API 的桥接 context
+
+  这是一个**空 context**，不显示任何东西。它唯一的作用是给 RRW_Bridge.lua
+  一个 InGame 的 UI 运行环境，好让 gameplay 侧能隔着 ExposedMembers 调到
+  只有 UI context 才有的 API。
+
+  空 context 有先例：Civ6HarmonyInDiversity/UI/Custom/Potala_NotificationManager.xml
+  整个文件就是 <Context></Context>，用途相同。
+
+  为什么需要它：见 localization-plan §10.2b 第 (2) 条。
+  Civ6 的 UI context 与 gameplay context 是两套 API，下面这些在 gameplay 里是 nil：
+    BuildQueue:GetDistrictCost / GetBuildingCost / GetUnitCost / GetProjectCost
+    BuildQueue:GetDistrictProgress / ...
+    City:GetTrade():GetIncomingRoutes()
+  HD 的做法完全一样：Utils.GetCityCurrentBuildQueueCost 定义在
+  UI/Additions/HD_Utils.lua（UI context），而 Gameplay/HD_Common.lua 隔着
+  共享表调它。我们照抄这个结构。
+-->
+<Context Name="RRW_Bridge"/>

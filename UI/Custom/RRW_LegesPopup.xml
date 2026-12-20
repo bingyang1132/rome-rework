@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  罗马重做：罗马共同体 —— 罗马法颁布弹窗（0.3.0）
+  注册：<AddUserInterfaces> Context=InGame + <Files>；同名 .lua 只进 <Files>。
+
+  两个入口打开同一个弹窗：
+    * 右侧通知栏的「可以颁布一部罗马法」（NOTIFICATION_ROME_LAW_AVAILABLE）；
+    * 罗马共同体总览面板里的五块铜表格（LuaEvents.RRW_OpenLegesPopup(stage)）。
+
+  结构：标题 + 阶段副标题 + 左右两张法律卡（配图 / 名字 / 拉丁名与年代 / 效果 / 改写的规则 / 史实）
+  + 系数座城市列表（只有新罗马 / 四帝共治用得到）+ 底部两个按钮。
+  Style 与贴图全部沿用 RRW_LegesCommemoration.xml 里已经核实过的那一批
+  （WindowFrameHUD / CloseButtonSmall / MainButton / FontFlair22 / FontFlair16 /
+   FontNormal12 / FontNormal14 / Controls_ButtonControl.dds）。
+  配图：<Image Icon=... Size="128,128">，ATLAS_RRW_LAWS 的 128 档（Icons/Icons.xml），正式图（Art/rrw_*.py）。
+  底与外框：与总览面板同一套罗马风 UI 套件 —— RRWLegesPanel 自己贴 RRW_UI_Marble.dds 的左上 880x690（1:1），
+  RRWLegesFrame 铺九宫格外框 RRW_UI_Frame.dds（角 48 / 中段 32，中心透明）。
+
+  锚点偏移（playbook §1.5）：R / B 锚点的 Offset 一律正数（往容器里面）。关闭键除外（原版惯例）。
+-->
+<Context>
+
+  <Grid ID="RRWLegesPanel" Anchor="C,C" Size="880,690" Hidden="1" ConsumeMouse="1"
+        Texture="RRW_UI_Marble.dds" SliceCorner="2,2" SliceSize="876,686" SliceTextureSize="880,690">
+    <Grid ID="RRWLegesFrame" Anchor="C,C" Size="parent,parent"
+          Texture="RRW_UI_Frame.dds" SliceCorner="48,48" SliceSize="32,32" SliceTextureSize="128,128"/>
+
+    <Label ID="RRWLegesTitle" Anchor="C,T" Offset="0,14" Style="FontFlair22"
+           Color="248,226,168,255" FontStyle="Shadow" EffectColor="0,0,0,200"/>
+    <Label ID="RRWLegesStage" Anchor="C,T" Offset="0,46" Style="FontNormal14" WrapWidth="800"
+           Color="226,234,246,240" FontStyle="Stroke" EffectColor="0,0,0,170"/>
+
+    <!-- 两张法律卡。GridButton 的选中态由 .lua 用 SetSelected 切（与着力点弹窗的条目同款）。 -->
+    <Container ID="RRWLegesCard1" Anchor="L,T" Offset="24,78" Size="408,410">
+      <GridButton ID="RRWLegesCard1Button" Size="parent,parent"
+                  Texture="Controls_ButtonControl.dds" SliceCorner="10,10" SliceSize="1,1"
+                  SliceTextureSize="24,24" StateOffsetIncrement="0,24">
+        <Box   ID="RRWLegesCard1Scrim" Anchor="C,C" Size="parent-6,parent-6" Color="16,12,20,200"/>
+        <Image ID="RRWLegesCard1Pic" Anchor="C,T" Offset="0,12" Size="128,128" IconSize="128" Icon="ICON_RRW_LAW_TABLET_OPEN"/>
+        <Label ID="RRWLegesCard1PicNote" Anchor="C,T" Offset="0,142" Style="FontNormal12" Color="176,160,128,200"/>
+        <Stack ID="RRWLegesCard1Stack" Anchor="C,T" Offset="0,160" StackGrowth="Bottom" StackPadding="6">
+          <Label ID="RRWLegesCard1Name"    Anchor="C,T" Style="FontFlair22" WrapWidth="380"
+                 Color="248,226,168,255" FontStyle="Shadow" EffectColor="0,0,0,200"/>
+          <Label ID="RRWLegesCard1Latin"   Anchor="C,T" Style="FontNormal12" WrapWidth="380" Color="206,186,138,235"/>
+          <Label ID="RRWLegesCard1Effect"  Anchor="C,T" Style="FontNormal14" WrapWidth="380" Color="236,240,248,255"/>
+          <Label ID="RRWLegesCard1Rule"    Anchor="C,T" Style="FontNormal12" WrapWidth="380" Color="150,200,240,240"/>
+          <Label ID="RRWLegesCard1History" Anchor="C,T" Style="FontNormal12" WrapWidth="380" Color="180,172,156,230"/>
+        </Stack>
+        <Label ID="RRWLegesCard1State" Anchor="C,B" Offset="0,10" Style="FontNormal14" Color="236,200,120,255"/>
+      </GridButton>
+    </Container>
+
+    <Container ID="RRWLegesCard2" Anchor="R,T" Offset="24,78" Size="408,410">
+      <GridButton ID="RRWLegesCard2Button" Size="parent,parent"
+                  Texture="Controls_ButtonControl.dds" SliceCorner="10,10" SliceSize="1,1"
+                  SliceTextureSize="24,24" StateOffsetIncrement="0,24">
+        <Box   ID="RRWLegesCard2Scrim" Anchor="C,C" Size="parent-6,parent-6" Color="16,12,20,200"/>
+        <Image ID="RRWLegesCard2Pic" Anchor="C,T" Offset="0,12" Size="128,128" IconSize="128" Icon="ICON_RRW_LAW_TABLET_OPEN"/>
+        <Label ID="RRWLegesCard2PicNote" Anchor="C,T" Offset="0,142" Style="FontNormal12" Color="176,160,128,200"/>
+        <Stack ID="RRWLegesCard2Stack" Anchor="C,T" Offset="0,160" StackGrowth="Bottom" StackPadding="6">
+          <Label ID="RRWLegesCard2Name"    Anchor="C,T" Style="FontFlair22" WrapWidth="380"
+                 Color="248,226,168,255" FontStyle="Shadow" EffectColor="0,0,0,200"/>
+          <Label ID="RRWLegesCard2Latin"   Anchor="C,T" Style="FontNormal12" WrapWidth="380" Color="206,186,138,235"/>
+          <Label ID="RRWLegesCard2Effect"  Anchor="C,T" Style="FontNormal14" WrapWidth="380" Color="236,240,248,255"/>
+          <Label ID="RRWLegesCard2Rule"    Anchor="C,T" Style="FontNormal12" WrapWidth="380" Color="150,200,240,240"/>
+          <Label ID="RRWLegesCard2History" Anchor="C,T" Style="FontNormal12" WrapWidth="380" Color="180,172,156,230"/>
+        </Stack>
+        <Label ID="RRWLegesCard2State" Anchor="C,B" Offset="0,10" Style="FontNormal14" Color="236,200,120,255"/>
+      </GridButton>
+    </Container>
+
+    <!-- 系数座：新罗马 / 四帝共治选中时显示候选都会。可以不选，颁布后再从面板补选。 -->
+    <Container ID="RRWLegesSeatArea" Anchor="C,T" Offset="0,496" Size="832,124" Hidden="1">
+      <Label ID="RRWLegesSeatTitle" Anchor="L,T" Offset="4,0" Style="FontNormal14" WrapWidth="820" Color="226,234,246,240"/>
+      <ScrollPanel ID="RRWLegesSeatScroll" Anchor="L,T" Offset="0,26" Size="832,92" Vertical="1">
+        <Stack ID="RRWLegesSeatStack" StackGrowth="Right" WrapGrowth="Bottom" WrapWidth="820" StackPadding="6"/>
+        <ScrollBar Anchor="R,T" Offset="2,0" AnchorSide="I,I" Style="Slider_Blue" Length="parent"/>
+      </ScrollPanel>
+      <Label ID="RRWLegesSeatEmpty" Anchor="L,T" Offset="4,30" Style="FontNormal12" WrapWidth="820" Color="180,172,156,230" Hidden="1"/>
+    </Container>
+
+    <GridButton ID="RRWLegesConfirm" Anchor="R,B" Offset="452,16" Size="200,41" Style="MainButton"/>
+    <GridButton ID="RRWLegesLater"   Anchor="L,B" Offset="452,16" Size="200,41" Style="MainButton"/>
+
+    <!-- 左下角空位（x 0..228，两个大按钮占 228..652）：文字链接「在百科中查看」，打开本阶的百科页。 -->
+    <Button ID="RRWLegesPedia" Anchor="L,B" Offset="36,24" Size="180,26">
+      <Label ID="RRWLegesPediaLabel" Anchor="C,C" Style="FontNormal12" Color="150,200,240,240"/>
+    </Button>
+
+    <Button ID="RRWLegesCloseButton" Anchor="R,T" Style="CloseButtonSmall" Offset="-11,-9"/>
+  </Grid>
+
+  <Instance Name="RRWLegesSeatInstance">
+    <GridButton ID="RRWLegesSeatButton" Size="200,40" Style="FontNormal14"
+                Texture="Controls_ButtonControl.dds" SliceCorner="10,10" SliceSize="1,1"
+                SliceTextureSize="24,24" StateOffsetIncrement="0,24">
+      <Label ID="RRWLegesSeatName" Anchor="C,C" Style="FontNormal14" WrapWidth="190"
+             Color="248,226,168,255" FontStyle="Stroke" EffectColor="0,0,0,170"/>
+    </GridButton>
+  </Instance>
+
+</Context>

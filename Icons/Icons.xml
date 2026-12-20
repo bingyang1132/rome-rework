@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- rome-rework 图集与图标登记（手工维护）。贴图由 Art/rrw_*.py 代码生成，格位与 Art/rrw_pack.py 一一对应，改格位两边一起改。 -->
+<GameData>
+	<!-- IconTextureAtlases 必须排在 IconDefinitions 之前，否则外键失败 -->
+	<!-- Filename **必须带 .dds 扩展名**。
+	     实机教训：写成裸名 "RRW_Icons_40" 时整个图集解析不到 —— 启动栏图标变空白、
+	     通知图标回落成了随便一个原版图标（玩家看到的是「鼓舞」的图）。
+	     Database.log 里没有任何报错，属于静默失败。
+	     HD 的 ATLAS_HD_Notifications 用的就是带扩展名的写法，照它。 -->
+	<IconTextureAtlases>
+		<Row Name="ATLAS_RRW_ICONS" IconSize="32" IconsPerRow="2" IconsPerColumn="2" Filename="RRW_Icons_32.dds"/>
+		<Row Name="ATLAS_RRW_ICONS" IconSize="40" IconsPerRow="2" IconsPerColumn="2" Filename="RRW_Icons_40.dds"/>
+		<Row Name="ATLAS_RRW_ICONS" IconSize="50" IconsPerRow="2" IconsPerColumn="2" Filename="RRW_Icons_50.dds"/>
+		<Row Name="ATLAS_RRW_ICONS" IconSize="100" IconsPerRow="2" IconsPerColumn="2" Filename="RRW_Icons_100.dds"/>
+		<Row Name="ATLAS_RRW_ICONS" IconSize="256" IconsPerRow="2" IconsPerColumn="2" Filename="RRW_Icons_256.dds"/>
+		<!-- 等级徽记，Art/rrw_pack.py 打成 2x2 图集。
+		     **单独一张图集**，不往 ATLAS_RRW_ICONS 里扩容 —— 扩容要改 IconsPerRow/Column，
+		     索引会整体重排，已经在用的三个定义都得跟着改。 -->
+		<Row Name="ATLAS_RRW_RANKS" IconSize="32" IconsPerRow="2" IconsPerColumn="2" Filename="RRW_Ranks_32.dds"/>
+		<Row Name="ATLAS_RRW_RANKS" IconSize="40" IconsPerRow="2" IconsPerColumn="2" Filename="RRW_Ranks_40.dds"/>
+		<Row Name="ATLAS_RRW_RANKS" IconSize="50" IconsPerRow="2" IconsPerColumn="2" Filename="RRW_Ranks_50.dds"/>
+		<Row Name="ATLAS_RRW_RANKS" IconSize="100" IconsPerRow="2" IconsPerColumn="2" Filename="RRW_Ranks_100.dds"/>
+		<!-- 罗马法。4x4 图集，两档：38（总览面板的铜表格）、128（颁布弹窗的配图）。
+		     正式配图（Art/rrw_*.py：圆角铜表、紫底、象牙浮雕、至多一处鎏金）。 -->
+		<Row Name="ATLAS_RRW_LAWS" IconSize="38"  IconsPerRow="4" IconsPerColumn="4" Filename="RRW_Laws_38.dds"/>
+		<Row Name="ATLAS_RRW_LAWS" IconSize="128" IconsPerRow="4" IconsPerColumn="4" Filename="RRW_Laws_128.dds"/>
+	</IconTextureAtlases>
+	<IconDefinitions>
+		<!-- 通知图标名 = "ICON_" + 通知类型名，引擎自己拼前缀，Lua 里改不了。
+		     通知类型已裁定为 NOTIFICATION_ROME_RANK_AVAILABLE（spec §4.4(3)），
+		     与 LOC_NOTIFICATION_ROME_RANK_AVAILABLE_* 文本 tag 保持一致。 -->
+		<Row Name="ICON_NOTIFICATION_ROME_RANK_AVAILABLE" Atlas="ATLAS_RRW_ICONS" Index="0"/>
+		<Row Name="ICON_RRW_CITYBUTTON_RANK" Atlas="ATLAS_RRW_ICONS" Index="1"/>
+		<!-- 启动栏用。与通知图标同一格美术，但单独给个名字，语义清楚。
+		     走图集而不是直接贴 Textures/RRW_LaunchBar.dds：图集声明了
+		     32/40/50/100/256 五档，Image 的 Size 命中哪档就取哪档，不会出现
+		     「50x50 的贴图塞进 35x35 的 Image」那种缩放错位。 -->
+		<Row Name="ICON_RRW_LAUNCHBAR" Atlas="ATLAS_RRW_ICONS" Index="0"/>
+		<!-- 罗马法的通知图标（"ICON_" + NOTIFICATION_ROME_LAW_AVAILABLE）：Index 2 = 铜表 + 金铁笔
+		     （与铜表格「可颁布」同一画面）。原来暂借 Index 0 的月桂。 -->
+		<Row Name="ICON_NOTIFICATION_ROME_LAW_AVAILABLE" Atlas="ATLAS_RRW_ICONS" Index="2"/>
+		<!-- 罗马法配图（ATLAS_RRW_LAWS）。索引顺序 = Database/Leges.sql 里 RRW_Laws 的行序；
+		     10..13 预留给第四阶的另外两组候选，14/15 是铜表格的「可颁布」「未开放」底图。 -->
+		<Row Name="ICON_RRW_LAW_IUS_LATII"        Atlas="ATLAS_RRW_LAWS" Index="0"/>
+		<Row Name="ICON_RRW_LAW_CURSUS_HONORUM"   Atlas="ATLAS_RRW_LAWS" Index="1"/>
+		<Row Name="ICON_RRW_LAW_POMERIUM"         Atlas="ATLAS_RRW_LAWS" Index="2"/>
+		<Row Name="ICON_RRW_LAW_COLONIAE"         Atlas="ATLAS_RRW_LAWS" Index="3"/>
+		<Row Name="ICON_RRW_LAW_LUDI_SAECULARES"  Atlas="ATLAS_RRW_LAWS" Index="4"/>
+		<Row Name="ICON_RRW_LAW_LEX_JULIA"        Atlas="ATLAS_RRW_LAWS" Index="5"/>
+		<Row Name="ICON_RRW_LAW_ANTONINIANA"      Atlas="ATLAS_RRW_LAWS" Index="6"/>
+		<Row Name="ICON_RRW_LAW_NOVA_ROMA"        Atlas="ATLAS_RRW_LAWS" Index="7"/>
+		<Row Name="ICON_RRW_LAW_PAX_ROMANA"       Atlas="ATLAS_RRW_LAWS" Index="8"/>
+		<Row Name="ICON_RRW_LAW_TETRARCHIA"       Atlas="ATLAS_RRW_LAWS" Index="9"/>
+		<Row Name="ICON_RRW_LAW_SC_ULTIMUM"       Atlas="ATLAS_RRW_LAWS" Index="10"/>
+		<Row Name="ICON_RRW_LAW_VESPASIANI"       Atlas="ATLAS_RRW_LAWS" Index="11"/>
+		<Row Name="ICON_RRW_LAW_PROVINCIAE"       Atlas="ATLAS_RRW_LAWS" Index="12"/>
+		<Row Name="ICON_RRW_LAW_IUS_ITALICUM"     Atlas="ATLAS_RRW_LAWS" Index="13"/>
+		<Row Name="ICON_RRW_LAW_TABLET_OPEN"      Atlas="ATLAS_RRW_LAWS" Index="14"/>
+		<Row Name="ICON_RRW_LAW_TABLET_LOCKED"    Atlas="ATLAS_RRW_LAWS" Index="15"/>
+		<!-- 四个等级徽记（ATLAS_RRW_RANKS，档位 32/40/50/100）。
+		     用 Icon= 而不是 Texture=，这样 Image 的 Size 命中哪档就取哪档，不会缩放错位。 -->
+		<Row Name="ICON_RRW_RANK_MUNICIPIUM" Atlas="ATLAS_RRW_RANKS" Index="0"/>
+		<Row Name="ICON_RRW_RANK_COLONIA"    Atlas="ATLAS_RRW_RANKS" Index="1"/>
+		<Row Name="ICON_RRW_RANK_METROPOLIS" Atlas="ATLAS_RRW_RANKS" Index="2"/>
+		<Row Name="ICON_RRW_RANK_URBS"       Atlas="ATLAS_RRW_RANKS" Index="3"/>
+		<!-- 都会的 14 栋专家 dummy（Database/UA_Ranks.sql 5.2）。**图标名同样是引擎硬拼的**：
+		     CitySupport.lua 给城市总览「建筑」页组装数据时写 Icon = "ICON_"..BuildingType。
+		     没定义就回落到默认建筑图标（实机显示成纪念碑）。
+		     照 HD 给湿婆神庙 / 马拉卡纳 dummy 的做法（HD UI/Icons/DL_Icons_Buildings.xml:140 起）：
+		     **借用所属区域自己的图标**，连带 _FOW 变体。索引取自原版
+		     Base/Assets/UI/Icons/Icons_Districts.xml 的 ICON_DISTRICT_<X>，图集是原版的，
+		     不装 HD 也能用。基础那栋与 10 人口那栋（_2）用同一个图标。 -->
+		<Row Name="ICON_BUILDING_RRW_EXPERT_CAMPUS"                Atlas="ICON_ATLAS_DISTRICTS"       Index="2"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_CAMPUS_2"              Atlas="ICON_ATLAS_DISTRICTS"       Index="2"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_COMMERCIAL_HUB"        Atlas="ICON_ATLAS_DISTRICTS"       Index="6"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_COMMERCIAL_HUB_2"      Atlas="ICON_ATLAS_DISTRICTS"       Index="6"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_ENCAMPMENT"            Atlas="ICON_ATLAS_DISTRICTS"       Index="3"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_ENCAMPMENT_2"          Atlas="ICON_ATLAS_DISTRICTS"       Index="3"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_HARBOR"                Atlas="ICON_ATLAS_DISTRICTS"       Index="4"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_HARBOR_2"              Atlas="ICON_ATLAS_DISTRICTS"       Index="4"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_HOLY_SITE"             Atlas="ICON_ATLAS_DISTRICTS"       Index="1"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_HOLY_SITE_2"           Atlas="ICON_ATLAS_DISTRICTS"       Index="1"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_INDUSTRIAL_ZONE"       Atlas="ICON_ATLAS_DISTRICTS"       Index="9"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_INDUSTRIAL_ZONE_2"     Atlas="ICON_ATLAS_DISTRICTS"       Index="9"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_THEATER"               Atlas="ICON_ATLAS_DISTRICTS"       Index="8"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_THEATER_2"             Atlas="ICON_ATLAS_DISTRICTS"       Index="8"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_CAMPUS_FOW"            Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="2"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_CAMPUS_2_FOW"          Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="2"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_COMMERCIAL_HUB_FOW"    Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="6"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_COMMERCIAL_HUB_2_FOW"  Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="6"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_ENCAMPMENT_FOW"        Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="3"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_ENCAMPMENT_2_FOW"      Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="3"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_HARBOR_FOW"            Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="4"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_HARBOR_2_FOW"          Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="4"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_HOLY_SITE_FOW"         Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="1"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_HOLY_SITE_2_FOW"       Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="1"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_INDUSTRIAL_ZONE_FOW"   Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="9"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_INDUSTRIAL_ZONE_2_FOW"  Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="9"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_THEATER_FOW"           Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="8"/>
+		<Row Name="ICON_BUILDING_RRW_EXPERT_THEATER_2_FOW"         Atlas="ICON_ATLAS_DISTRICTS_FOW"   Index="8"/>
+	</IconDefinitions>
+</GameData>

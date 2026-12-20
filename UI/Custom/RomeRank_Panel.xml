@@ -1,0 +1,406 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  罗马重做：罗马共同体 —— 「罗马共同体」总览面板
+  归属任务：T4（UI 三处），spec §4.4(2)「必做」。
+  注册：<AddUserInterfaces> Context=InGame + <Files>；同名 .lua 只进 <Files>。
+
+  ===========================================================================
+  设计稿落点（效果图.png）
+  ===========================================================================
+  A 顶部标题区：中文大标题 + 拉丁副标题 + 一句摘要 + 很淡的装饰分割线（Divider6Grid）。
+                标题两侧用本 mod 的金桂冠图（ATLAS_RRW_ICONS Index 0，40 档）。
+  B 资源摘要区：两张徽章式摘要卡（SubContainer2），每张 = 等级徽记 + 中文名 + 拉丁名
+                + **大号**「已用/总量」。玩家先看预算再看列表。
+  C 工具条区  ：左侧小 toggle（<CheckBox Style="MainCheckBox">，17x17 的真复选框）
+                + 右侧文字；视觉优先级低于标题与预算。
+  D 主体列表区：等级轨道。左列城市名（中文 + 拉丁小字 + 城市徽记），
+                中间四级轨道（列头 = 徽记 + 中文 + 拉丁小字，格间有连接短线），
+                右列动作区（当前等级显示与动作触发**分离**：格子只读，只有右列能点）。
+  底部图例    ：已拥有 / 可晋升 / 未开放 三种状态，色块就是真的轨道块。
+
+  Urbs 行特殊化：更深的底色 + 细金边 + 名字前 [ICON_Capital] + 名字下小号副标题
+                + 第四格放 Urbs 徽记（唯一占位）+ 右列「唯一首都」徽章。
+
+  ===========================================================================
+  自有美术（正式图，Art/rrw_*.py 代码生成，见 Art/README.md）
+  ===========================================================================
+  罗马风 UI 套件（深色大理石 + 金线外框 + 回纹）：
+  0) Textures/RRW_UI_Marble.dds 880x690 —— 面板底，挂在 RRW_Panel 这个 Grid 自己身上：
+     SliceCorner 2 / SliceSize 856,686 / SliceTextureSize 860,690 = 从贴图左上角取 860x690
+     原样贴（1:1，不拉伸）。另两个弹窗取同一张图的 880x690 / 430x560。
+     **改面板尺寸 = 同步改这三个数**；贴图最大 880x690，超过就要回 rrw_pack.py 加大。
+  1) Textures/RRW_UI_Frame.dds  128x128 —— 外框九宫格：角 48（金线围成的方框 + 玫瑰花）、
+     中段 32（两道金线，沿长度方向均匀，拉伸无损），中心透明。挂在 RRW_Frame 上，铺满面板。
+  1b) Textures/RRW_UI_Meander.dds 792x12 —— 回纹条带（周期 9 px），标题下与页脚各一条。
+     控件宽度与贴图宽度相同（792），StretchMode="Tile" 只是保险：平铺不生效也不会错位。
+     原来的照片背景 RRW_PanelBG.dds 与它的两层压暗遮罩已删。
+
+  2) Textures/RRW_Track.dds    120x34   —— 等级轨道块的**白色大理石白模**：
+     六边形箭头轮廓（左右两端尖角）+ 内嵌线脚 + 中央刻进去的上箭头。
+     白模乘以 SetColor 染色，三态染色值见 RRW_UI_Utils.lua 的 C_TRACK_*。
+     散装贴图，只能挂在 120x34 的控件上 —— 正好是 RRW_CellN 与图例色块的尺寸。
+
+  3) 图集 ATLAS_RRW_RANKS（Icons/Icons.xml），档位 **32 / 40 / 50 / 100**，
+     四枚象牙浮雕徽记（紫色圆盘，外框按等级分铜 / 银 / 金 / 斑岩紫），走 `Icon=`：
+       ICON_RRW_RANK_MUNICIPIUM  Index 0  罗马城门（铜框）
+       ICON_RRW_RANK_COLONIA     Index 1  军旗 vexillum + 金星（银框）
+       ICON_RRW_RANK_METROPOLIS  Index 2  天际线，金顶穹顶（金框）
+       ICON_RRW_RANK_URBS        Index 3  军团鹰徽 + 鹰下红色军旗（斑岩紫框）
+
+  ===========================================================================
+  用到的原版资产，逐个核实过（localization-plan §10.2b 第 3 条）
+  ===========================================================================
+  Style（全部声明在 Base/Assets/UI/Civ6_Styles.xml）：
+    WindowFrameHUD / CloseButtonSmall / Slider_Blue / MainCheckBox /
+    Divider6Grid / ColumnHeader / SubContainer2 / SubContainer4 /
+    FontFlair28|26|22|18 / FontNormal11|12|14|16|18
+  Icon（**Size / IconSize 必须命中该图集已声明的档位**）：
+    ICON_RRW_LAUNCHBAR          ATLAS_RRW_ICONS   档 32/40/50/100/256 -> 用 40
+    ICON_RRW_CITYBUTTON_RANK    ATLAS_RRW_ICONS   同上              -> 用 32
+    ICON_RRW_RANK_MUNICIPIUM    ATLAS_RRW_RANKS   档 32/40/50/100    -> 用 32
+    ICON_RRW_RANK_COLONIA       ATLAS_RRW_RANKS   同上              -> 用 32（列头）/ 40（预算卡）
+    ICON_RRW_RANK_METROPOLIS    ATLAS_RRW_RANKS   同上              -> 用 32（列头）/ 40（预算卡）
+    ICON_RRW_RANK_URBS          ATLAS_RRW_RANKS   同上              -> 用 32
+    城市徽记 = "ICON_" .. 文明类型，ICON_ATLAS_CIVILIZATIONS / 各 ICON_ATLAS_CIVILIZATION_*
+                                                     档 22/30/36/44/45/48/50/64/80/256 -> 用 30
+  字体图标（Base/Assets/UI/Icons/FontIcons.xml，inline 用不受图集档位限制）：
+    [ICON_Checkmark] [ICON_PressureUp] [ICON_Not] [ICON_Capital] [ICON_New]
+
+  ===========================================================================
+  文字压在底上：FontStyle + EffectColor
+  ===========================================================================
+  背景是深色大理石（亮度约 30–40，有低反差石纹），直接压在石面上的那几处文字
+  （A 标题区、C 工具条、空状态）仍然加描边 / 投影，保证在石纹上也清楚。
+  处理：`FontStyle="Stroke|Shadow"` + `EffectColor`（原版 Label 属性，
+  已核用例：Civ6HarmonyInDiversity/UI/Replacement/CivicsTree.xml:73
+  `FontStyle="Stroke" EffectColor="0,0,0,150"` 配普通 Color=）。
+  小号字用 Stroke（11-12px 描边比投影清楚），28px 大标题用 Shadow。
+  **有不透明底板的文字（列头带 / 预算卡 / 行底 / 图例带）不加**，免得整屏糊。
+
+  ===========================================================================
+  几何（改一处要同步改另一处）
+  ===========================================================================
+  面板 860x690，大理石底 860x690（1:1），外框金线占外圈约 17 px，四角玫瑰花约 40x40。内容左边界 x=20，行宽 800（右侧留 20 给滚动条）。
+  行内：城市块 0..200 / 四格 x=206,334,462,590（宽 120，间距 8）/ 连接线 x=326,454,582
+        / 动作区 x=718 宽 74。
+  列头带与行同在 x=20，所以列头子控件的局部 x 与行内局部 x 一一对应。
+  四格之间的 8px 缝隙正好被 8x4 的连接短线填满，且白模的左右尖角在垂直中线上，
+  短线是尖-尖相接，读起来是一条链。
+
+  颜色在 .lua 里用 RRW_UI.SetColorTuple 设，XML 里一律先给全透明。
+-->
+<Context Name="RRW_RomeRank_Panel">
+
+	<Container ID="RRW_PanelContainer" Anchor="C,C" Size="Auto,Auto">
+		<Grid ID="RRW_Panel" Anchor="C,C" Size="860,690" Hidden="1" ConsumeMouse="1"
+		      Texture="RRW_UI_Marble.dds" SliceCorner="2,2" SliceSize="856,686" SliceTextureSize="860,690">
+
+			<!-- 外框：九宫格金线 + 四角玫瑰花，中心透明，压在大理石底上、所有内容之下。
+			     角 48 / 中段 32，与 Art/rrw_pack.py 的 frame() 一致。 -->
+			<Grid ID="RRW_Frame" Anchor="C,C" Size="parent,parent"
+			      Texture="RRW_UI_Frame.dds" SliceCorner="48,48" SliceSize="32,32" SliceTextureSize="128,128"/>
+
+			<!-- ============================================================= -->
+			<!-- A 顶部标题区                                                   -->
+			<!-- ============================================================= -->
+
+			<Label ID="RRW_TitleMain"  Anchor="C,T" Offset="0,10" Style="FontFlair28" Color="244,218,158,255"
+			       FontStyle="Shadow" EffectColor="0,0,0,200"
+			       String="LOC_TRAIT_CIVILIZATION_ALL_ROADS_TO_ROME_NAME"/>
+			<Label ID="RRW_TitleLatin" Anchor="C,T" Offset="0,48" Style="FontFlair18" Color="214,186,132,240"
+			       FontStyle="Stroke" EffectColor="0,0,0,170"/>
+
+			<!-- 标题下的回纹条带（RRW_UI_Meander.dds，792x12）。标题 y=10（28px，落到 38）、
+			     拉丁 y=48（18px，落到 66）、回纹 y=72..84，名额卡从 y=90 开始。 -->
+			<Image ID="RRW_TitleDivider" Anchor="C,T" Offset="0,72" Size="792,12" Texture="RRW_UI_Meander.dds" StretchMode="Tile"/>
+
+			<!-- ============================================================= -->
+			<!-- B 资源摘要区：两张徽章式摘要卡                                  -->
+			<!-- ============================================================= -->
+			<!-- 卡片自带 235 alpha 的不透明底，压在大理石上读得清，文字不加描边。
+			     徽记从 32 提到 40：预算是玩家进面板看的第一件东西，徽记要有分量。
+			     40 是 ATLAS_RRW_RANKS 声明过的档位，文字随之从 x=62 让到 x=68。 -->
+			<Grid ID="RRW_QuotaCardColonia" Anchor="L,T" Offset="20,90" Size="300,62" Style="SubContainer2" Color="44,26,74,238">
+				<Box ID="RRW_QuotaColoniaEdgeT" Anchor="C,T" Offset="0,2" Size="parent-8,1" Color="0,0,0,0"/>
+				<Box ID="RRW_QuotaColoniaEdgeB" Anchor="C,B" Offset="0,2" Size="parent-8,1" Color="0,0,0,0"/>
+				<Image ID="RRW_QuotaColoniaIcon" Anchor="L,C" Offset="16,0" Size="40,40" IconSize="40" Icon="ICON_RRW_RANK_COLONIA"/>
+				<Label ID="RRW_QuotaColoniaName"  Anchor="L,C" Offset="68,-10" Style="FontNormal16" Color="236,240,248,255"/>
+				<Label ID="RRW_QuotaColoniaLatin" Anchor="L,C" Offset="68,11"  Style="FontNormal11" Color="180,192,210,235"/>
+				<Label ID="RRW_QuotaColoniaValue" Anchor="R,C" Offset="20,0"   Style="FontFlair26" Color="244,218,158,255"/>
+			</Grid>
+
+			<Grid ID="RRW_QuotaCardMetro" Anchor="L,T" Offset="332,90" Size="300,62" Style="SubContainer2" Color="20,34,58,238">
+				<Box ID="RRW_QuotaMetroEdgeT" Anchor="C,T" Offset="0,2" Size="parent-8,1" Color="0,0,0,0"/>
+				<Box ID="RRW_QuotaMetroEdgeB" Anchor="C,B" Offset="0,2" Size="parent-8,1" Color="0,0,0,0"/>
+				<Image ID="RRW_QuotaMetroIcon" Anchor="L,C" Offset="16,0" Size="40,40" IconSize="40" Icon="ICON_RRW_RANK_METROPOLIS"/>
+				<Label ID="RRW_QuotaMetroName"  Anchor="L,C" Offset="68,-10" Style="FontNormal16" Color="236,240,248,255"/>
+				<Label ID="RRW_QuotaMetroLatin" Anchor="L,C" Offset="68,11"  Style="FontNormal11" Color="180,192,210,235"/>
+				<Label ID="RRW_QuotaMetroValue" Anchor="R,C" Offset="20,0"   Style="FontFlair26" Color="244,218,158,255"/>
+			</Grid>
+
+			<!-- 筛选开关。设计方 v2 稿把它从「独占一行」挪到名额行的右端，并去掉了下面
+			     那行小字 —— 那句说明改成挂在勾选框自己的 tooltip 上（tag 没变，还是
+			     LOC_ROME_RANK_PANEL_FILTER_PROMOTABLE_SUB），信息没丢，界面干净一行。
+			     <CheckBox Style="MainCheckBox"> 的方框只有 17x17，文字靠 BoxOnLeft 排右边。
+			     原版同款用法：Base/Assets/UI/Popups/ChatPanel.xml、
+			     FrontEnd/Multiplayer/Lobby.xml、PartialScreens/WorldRankings.xml。
+			     y=110 让它与两张 62 高的名额卡（y=90..152）垂直居中。 -->
+			<CheckBox ID="RRW_FilterCheck" Anchor="L,T" Offset="648,110" Size="190,22" Style="MainCheckBox" BoxOnLeft="1" IsChecked="0"
+			          String="LOC_ROME_RANK_PANEL_FILTER_PROMOTABLE"/>
+
+			<!-- ============================================================= -->
+			<!-- B2 罗马法：五块铜表格（0.3.0，取代原来的四个项目格）          -->
+			<!-- ============================================================= -->
+			<!-- 左边是「罗马」这座城的身份牌，右边是五个颁布时刻（铜表 / 第一阶 .. 第四阶）。
+			     每块的状态由 .lua 设：
+			       已颁布   法律配图 + 法律名 + 金色 [ICON_Checkmark]，点开看两部法律（只读）
+			       可颁布   ICON_RRW_LAW_TABLET_OPEN + 蓝色细边（与「可晋升」同一个蓝），点开颁布弹窗
+			       待补选   已颁布但系数座空着 / 百年祭敕令还没选着力点：蓝边，点开对应弹窗
+			       未开放   ICON_RRW_LAW_TABLET_LOCKED 压暗，tooltip 写开放条件，点开预览两部法律
+			     图标走 ATLAS_RRW_LAWS 的 38 档（Icons/Icons.xml），正式图。
+			     五格几何：宽 86、间距 6，5*86 + 4*6 = 454，放进 470 宽的框里左边留 8。
+			     每格都套一个铺满的透明 Button 承接点击（Container 本身没有 RegisterCallback）。 -->
+			<Grid ID="RRW_LegesBand" Anchor="L,T" Offset="20,160" Size="820,86" Style="SubContainer4" Color="16,22,38,228">
+				<Image ID="RRW_UrbsCrest"    Anchor="L,C" Offset="18,0"  Size="50,50" IconSize="50" Icon="ICON_RRW_RANK_URBS"/>
+				<Label ID="RRW_UrbsName"     Anchor="L,C" Offset="80,-11" Style="FontFlair22"  Color="244,218,158,255"/>
+				<Label ID="RRW_UrbsSubtitle" Anchor="L,C" Offset="80,14"  Style="FontNormal12" Color="196,180,150,235"/>
+
+				<Grid ID="RRW_LegesBox" Anchor="R,C" Offset="14,0" Size="470,76" Style="SubContainer2" Color="10,15,28,205">
+					<Label ID="RRW_LegesTitle" Anchor="C,T" Offset="0,3" Style="FontNormal12" Color="214,186,132,235"/>
+
+					<Container ID="RRW_Law1" Anchor="L,T" Offset="8,21" Size="86,52" ConsumeMouse="1">
+						<Button ID="RRW_Law1Hit" Anchor="C,C" Size="parent,parent"/>
+						<Box ID="RRW_Law1EdgeT" Anchor="C,T" Size="parent,2" Color="0,0,0,0"/>
+						<Box ID="RRW_Law1EdgeB" Anchor="C,B" Size="parent,2" Color="0,0,0,0"/>
+						<Box ID="RRW_Law1EdgeL" Anchor="L,C" Size="2,parent" Color="0,0,0,0"/>
+						<Box ID="RRW_Law1EdgeR" Anchor="R,C" Size="2,parent" Color="0,0,0,0"/>
+						<Image ID="RRW_Law1Icon"  Anchor="C,T" Offset="0,0"   Size="38,38" IconSize="38" Icon="ICON_RRW_LAW_TABLET_LOCKED"/>
+						<Label ID="RRW_Law1Check" Anchor="C,T" Offset="18,19" Style="FontNormal14" Color="236,200,120,255" String="[ICON_Checkmark]" Hidden="1"/>
+						<Label ID="RRW_Law1Name"  Anchor="C,T" Offset="0,39"  Style="FontNormal11" Color="222,228,240,240"/>
+					</Container>
+					<Container ID="RRW_Law2" Anchor="L,T" Offset="100,21" Size="86,52" ConsumeMouse="1">
+						<Button ID="RRW_Law2Hit" Anchor="C,C" Size="parent,parent"/>
+						<Box ID="RRW_Law2EdgeT" Anchor="C,T" Size="parent,2" Color="0,0,0,0"/>
+						<Box ID="RRW_Law2EdgeB" Anchor="C,B" Size="parent,2" Color="0,0,0,0"/>
+						<Box ID="RRW_Law2EdgeL" Anchor="L,C" Size="2,parent" Color="0,0,0,0"/>
+						<Box ID="RRW_Law2EdgeR" Anchor="R,C" Size="2,parent" Color="0,0,0,0"/>
+						<Image ID="RRW_Law2Icon"  Anchor="C,T" Offset="0,0"   Size="38,38" IconSize="38" Icon="ICON_RRW_LAW_TABLET_LOCKED"/>
+						<Label ID="RRW_Law2Check" Anchor="C,T" Offset="18,19" Style="FontNormal14" Color="236,200,120,255" String="[ICON_Checkmark]" Hidden="1"/>
+						<Label ID="RRW_Law2Name"  Anchor="C,T" Offset="0,39"  Style="FontNormal11" Color="222,228,240,240"/>
+					</Container>
+					<Container ID="RRW_Law3" Anchor="L,T" Offset="192,21" Size="86,52" ConsumeMouse="1">
+						<Button ID="RRW_Law3Hit" Anchor="C,C" Size="parent,parent"/>
+						<Box ID="RRW_Law3EdgeT" Anchor="C,T" Size="parent,2" Color="0,0,0,0"/>
+						<Box ID="RRW_Law3EdgeB" Anchor="C,B" Size="parent,2" Color="0,0,0,0"/>
+						<Box ID="RRW_Law3EdgeL" Anchor="L,C" Size="2,parent" Color="0,0,0,0"/>
+						<Box ID="RRW_Law3EdgeR" Anchor="R,C" Size="2,parent" Color="0,0,0,0"/>
+						<Image ID="RRW_Law3Icon"  Anchor="C,T" Offset="0,0"   Size="38,38" IconSize="38" Icon="ICON_RRW_LAW_TABLET_LOCKED"/>
+						<Label ID="RRW_Law3Check" Anchor="C,T" Offset="18,19" Style="FontNormal14" Color="236,200,120,255" String="[ICON_Checkmark]" Hidden="1"/>
+						<Label ID="RRW_Law3Name"  Anchor="C,T" Offset="0,39"  Style="FontNormal11" Color="222,228,240,240"/>
+					</Container>
+					<Container ID="RRW_Law4" Anchor="L,T" Offset="284,21" Size="86,52" ConsumeMouse="1">
+						<Button ID="RRW_Law4Hit" Anchor="C,C" Size="parent,parent"/>
+						<Box ID="RRW_Law4EdgeT" Anchor="C,T" Size="parent,2" Color="0,0,0,0"/>
+						<Box ID="RRW_Law4EdgeB" Anchor="C,B" Size="parent,2" Color="0,0,0,0"/>
+						<Box ID="RRW_Law4EdgeL" Anchor="L,C" Size="2,parent" Color="0,0,0,0"/>
+						<Box ID="RRW_Law4EdgeR" Anchor="R,C" Size="2,parent" Color="0,0,0,0"/>
+						<Image ID="RRW_Law4Icon"  Anchor="C,T" Offset="0,0"   Size="38,38" IconSize="38" Icon="ICON_RRW_LAW_TABLET_LOCKED"/>
+						<Label ID="RRW_Law4Check" Anchor="C,T" Offset="18,19" Style="FontNormal14" Color="236,200,120,255" String="[ICON_Checkmark]" Hidden="1"/>
+						<Label ID="RRW_Law4Name"  Anchor="C,T" Offset="0,39"  Style="FontNormal11" Color="222,228,240,240"/>
+					</Container>
+					<Container ID="RRW_Law5" Anchor="L,T" Offset="376,21" Size="86,52" ConsumeMouse="1">
+						<Button ID="RRW_Law5Hit" Anchor="C,C" Size="parent,parent"/>
+						<Box ID="RRW_Law5EdgeT" Anchor="C,T" Size="parent,2" Color="0,0,0,0"/>
+						<Box ID="RRW_Law5EdgeB" Anchor="C,B" Size="parent,2" Color="0,0,0,0"/>
+						<Box ID="RRW_Law5EdgeL" Anchor="L,C" Size="2,parent" Color="0,0,0,0"/>
+						<Box ID="RRW_Law5EdgeR" Anchor="R,C" Size="2,parent" Color="0,0,0,0"/>
+						<Image ID="RRW_Law5Icon"  Anchor="C,T" Offset="0,0"   Size="38,38" IconSize="38" Icon="ICON_RRW_LAW_TABLET_LOCKED"/>
+						<Label ID="RRW_Law5Check" Anchor="C,T" Offset="18,19" Style="FontNormal14" Color="236,200,120,255" String="[ICON_Checkmark]" Hidden="1"/>
+						<Label ID="RRW_Law5Name"  Anchor="C,T" Offset="0,39"  Style="FontNormal11" Color="222,228,240,240"/>
+					</Container>
+				</Grid>
+			</Grid>
+
+			<!-- ============================================================= -->
+			<!-- D 主体列表区 —— 列头带                                          -->
+			<!-- ============================================================= -->
+			<!-- ColumnHeader 是不透明底板（alpha 255），列头文字不加描边。
+			     四枚等级徽记换成 T5 的 ATLAS_RRW_RANKS，32 档：列头带高 66，
+			     徽记 y=4..36、中文 y=36、拉丁 y=52，提到 40 档就撑破 66 了，所以固定 32。
+			     每个列头铺一个透明 Button（RRW_ColHit1..4，与铜表格同法）：点击打开该等级的百科页。 -->
+			<Grid ID="RRW_HeaderBand" Anchor="L,T" Offset="20,254" Size="820,66" Style="ColumnHeader" Color="20,27,42,255">
+				<Label ID="RRW_ColCityName"  Anchor="L,T" Offset="14,14" Style="FontNormal16" Color="236,240,248,255"/>
+				<Label ID="RRW_ColCityLatin" Anchor="L,T" Offset="14,38" Style="FontNormal11" Color="176,188,206,230"/>
+
+				<Container ID="RRW_ColBox1" Anchor="L,T" Offset="206,0" Size="120,66" ConsumeMouse="1">
+					<Button ID="RRW_ColHit1" Anchor="C,C" Size="parent,parent"/>
+					<Image ID="RRW_ColIcon1" Anchor="C,T" Offset="0,4" Size="32,32" IconSize="32" Icon="ICON_RRW_RANK_MUNICIPIUM"/>
+					<Label ID="RRW_ColHeader1" Anchor="C,T" Offset="0,36" Style="FontNormal14" Color="236,240,248,255"/>
+					<Label ID="RRW_ColLatin1"  Anchor="C,T" Offset="0,52" Style="FontNormal11" Color="176,188,206,230"/>
+				</Container>
+				<Container ID="RRW_ColBox2" Anchor="L,T" Offset="334,0" Size="120,66" ConsumeMouse="1">
+					<Button ID="RRW_ColHit2" Anchor="C,C" Size="parent,parent"/>
+					<Image ID="RRW_ColIcon2" Anchor="C,T" Offset="0,4" Size="32,32" IconSize="32" Icon="ICON_RRW_RANK_COLONIA"/>
+					<Label ID="RRW_ColHeader2" Anchor="C,T" Offset="0,36" Style="FontNormal14" Color="236,240,248,255"/>
+					<Label ID="RRW_ColLatin2"  Anchor="C,T" Offset="0,52" Style="FontNormal11" Color="176,188,206,230"/>
+				</Container>
+				<Container ID="RRW_ColBox3" Anchor="L,T" Offset="462,0" Size="120,66" ConsumeMouse="1">
+					<Button ID="RRW_ColHit3" Anchor="C,C" Size="parent,parent"/>
+					<Image ID="RRW_ColIcon3" Anchor="C,T" Offset="0,4" Size="32,32" IconSize="32" Icon="ICON_RRW_RANK_METROPOLIS"/>
+					<Label ID="RRW_ColHeader3" Anchor="C,T" Offset="0,36" Style="FontNormal14" Color="236,240,248,255"/>
+					<Label ID="RRW_ColLatin3"  Anchor="C,T" Offset="0,52" Style="FontNormal11" Color="176,188,206,230"/>
+				</Container>
+				<Container ID="RRW_ColBox4" Anchor="L,T" Offset="590,0" Size="120,66" ConsumeMouse="1">
+					<Button ID="RRW_ColHit4" Anchor="C,C" Size="parent,parent"/>
+					<Image ID="RRW_ColIcon4" Anchor="C,T" Offset="0,4" Size="32,32" IconSize="32" Icon="ICON_RRW_RANK_URBS"/>
+					<Label ID="RRW_ColHeader4" Anchor="C,T" Offset="0,36" Style="FontNormal14" Color="244,218,158,255"/>
+					<Label ID="RRW_ColLatin4"  Anchor="C,T" Offset="0,52" Style="FontNormal11" Color="202,176,126,235"/>
+				</Container>
+				<Container Anchor="L,T" Offset="718,0" Size="74,66">
+					<Label ID="RRW_ColAction" Anchor="C,T" Offset="0,44" Style="FontNormal11" Color="176,188,206,230"/>
+				</Container>
+			</Grid>
+
+			<!-- ============================================================= -->
+			<!-- D 主体列表区 —— 城市行                                          -->
+			<!-- ============================================================= -->
+			<ScrollPanel ID="RRW_ScrollPanel" Anchor="L,T" Offset="20,324" Size="820,278" Vertical="1">
+				<Stack ID="RRW_CityStack" StackGrowth="Bottom" StackPadding="4"/>
+				<!-- Length 用数字（原版一律如此，例：Length="364"），数值 = ScrollPanel 的高度。 -->
+				<ScrollBar Anchor="R,T" Offset="4,0" AnchorSide="I,I" Style="Slider_Blue" Length="278"/>
+			</ScrollPanel>
+
+			<!-- 空状态：开了「仅显示可晋升」而一座都不剩时显示，默认隐藏。
+			     它直接落在大理石上，没有行底板兜着，给一层描边。 -->
+			<Label ID="RRW_EmptyLabel" Anchor="C,T" Offset="0,430" Style="FontNormal16" Color="204,214,228,245"
+			       FontStyle="Stroke" EffectColor="0,0,0,170" Hidden="1"/>
+
+			<!-- ============================================================= -->
+			<!-- 底部图例                                                       -->
+			<!-- ============================================================= -->
+			<!-- 图例色块从 34x24 的 Box 换成**真的轨道块**（RRW_Track.dds 120x34，
+			     散装贴图不能缩放，只能用原生尺寸），所以整条带子从 600 加宽到 790：
+			     三个 250 宽的槽位，槽内 = 120 轨道块 + x=132 起的中文/拉丁两行。
+			     16 + 3*250 = 766 <= 790，面板 860 宽居中还剩 35 的边距。
+			     这样图例与行内四格是**同一张美术、同一组染色**，不再是「近似色块」。 -->
+			<Grid ID="RRW_LegendBand" Anchor="C,T" Offset="0,616" Size="790,42" Style="SubContainer4" Color="14,20,34,232">
+				<Container Anchor="L,C" Offset="16,0" Size="250,34">
+					<Image ID="RRW_Leg1Track" Anchor="L,C" Offset="0,0" Size="120,34" Texture="RRW_Track.dds" Color="0,0,0,0"/>
+					<!-- 已拥有：在白模自带的上箭头浮雕位置压一枚金色 ✓（理由见 .lua 的长注释）。 -->
+					<Label ID="RRW_Leg1Glyph" Anchor="L,C" Offset="52,0"  Style="FontNormal18" Color="226,186,108,255" String="[ICON_Checkmark]"/>
+					<Label ID="RRW_Leg1Name"  Anchor="L,C" Offset="132,-8" Style="FontNormal14" Color="236,240,248,255"/>
+					<Label ID="RRW_Leg1Latin" Anchor="L,C" Offset="132,10" Style="FontNormal11" Color="176,188,206,230"/>
+				</Container>
+				<Container Anchor="L,C" Offset="266,0" Size="250,34">
+					<!-- 可晋升：白模中央的上箭头浮雕**本身**就是「往上走」的符号，
+					     不再叠 [ICON_PressureUp]，图例与格子保持一致。 -->
+					<Image ID="RRW_Leg2Track" Anchor="L,C" Offset="0,0" Size="120,34" Texture="RRW_Track.dds" Color="0,0,0,0"/>
+					<Label ID="RRW_Leg2Name"  Anchor="L,C" Offset="132,-8" Style="FontNormal14" Color="236,240,248,255"/>
+					<Label ID="RRW_Leg2Latin" Anchor="L,C" Offset="132,10" Style="FontNormal11" Color="176,188,206,230"/>
+				</Container>
+				<Container Anchor="L,C" Offset="516,0" Size="250,34">
+					<!-- 未开放：整块压到低 alpha 的暗灰蓝，箭头一起变成幽灵；
+					     不叠 [ICON_Not]，免得幽灵箭头与禁止号两个符号打架。 -->
+					<Image ID="RRW_Leg3Track" Anchor="L,C" Offset="0,0" Size="120,34" Texture="RRW_Track.dds" Color="0,0,0,0"/>
+					<Label ID="RRW_Leg3Name"  Anchor="L,C" Offset="132,-8" Style="FontNormal14" Color="176,188,206,235"/>
+					<Label ID="RRW_Leg3Latin" Anchor="L,C" Offset="132,10" Style="FontNormal11" Color="150,162,180,215"/>
+				</Container>
+			</Grid>
+
+			<!-- 页脚回纹：图例带 y=616..658 之下、外框内金线之上。 -->
+			<Image ID="RRW_FooterMeander" Anchor="C,T" Offset="0,661" Size="792,12" Texture="RRW_UI_Meander.dds" StretchMode="Tile"/>
+			<Button ID="RRW_CloseButton" Anchor="R,T" Style="CloseButtonSmall" Offset="-11,-9"/>
+		</Grid>
+	</Container>
+
+	<!-- ================================================================= -->
+	<!-- 每座城市一横条                                                     -->
+	<!-- ================================================================= -->
+	<Instance Name="RRW_CityRowInstance">
+		<Container ID="RRW_CityRow" Size="800,46">
+			<!-- 行底从 alpha 150 提到 C_ROW_BG 的新值（见 RRW_UI_Utils.lua）：
+			     行底压实一点，城市名在石纹上才托得住。 -->
+			<Box ID="RRW_RowBacking" Anchor="C,C" Size="parent,parent" Color="0,0,0,70"/>
+
+			<!-- Urbs 行的细金边。普通行全透明。 -->
+			<Box ID="RRW_RowEdgeT" Anchor="C,T" Size="parent,1" Color="0,0,0,0"/>
+			<Box ID="RRW_RowEdgeB" Anchor="C,B" Size="parent,1" Color="0,0,0,0"/>
+			<Box ID="RRW_RowEdgeL" Anchor="L,C" Size="1,parent" Color="0,0,0,0"/>
+			<Box ID="RRW_RowEdgeR" Anchor="R,C" Size="1,parent" Color="0,0,0,0"/>
+
+			<!-- 左列：城市徽记 + 中文名（首都前挂 [ICON_Capital]）+ 拉丁小字 -->
+			<!-- 徽记用「ICON_ + 文明类型」，各文明图集都声明了 30 档，所以固定 30。 -->
+			<Image ID="RRW_CityCrest" Anchor="L,C" Offset="12,0" Size="30,30" IconSize="30"/>
+			<Label ID="RRW_CityName"  Anchor="L,C" Offset="50,-9" Style="FontNormal16" Color="236,240,248,255" TruncateWidth="148" TruncatedTooltip="1"/>
+			<Label ID="RRW_CityLatin" Anchor="L,C" Offset="50,11" Style="FontNormal11" Color="176,188,206,230" TruncateWidth="148"/>
+
+			<!-- 中间：四级轨道。格子只读（ConsumeMouse 只为出 tooltip），不可点。
+
+			     每格 = 一张 RRW_Track.dds 白模（120x34，正好等于格子尺寸，不缩放）
+			     + 可能压在上面的一枚字形 + Urbs 专用徽记。
+			     **原来的 Fill / EdgeT / EdgeB / EdgeL / EdgeR / Glow 六个 Box 全删了**：
+			       * 轮廓与内线脚白模自带，四条 2px 描边 Box 画在六边形外接矩形上会切角；
+			       * Glow 原本靠 parent+4 撑出一圈，散装贴图撑不了，
+			         「可晋升」改用高亮度染色本身来跳出来（白模乘蓝白 = 真的亮）。 -->
+			<Container ID="RRW_Cell1" Anchor="L,C" Offset="206,0" Size="120,34" ConsumeMouse="1">
+				<Image ID="RRW_Cell1Track" Anchor="C,C" Size="120,34" Texture="RRW_Track.dds" Color="0,0,0,0"/>
+				<Label ID="RRW_Cell1Glyph" Anchor="C,C" Style="FontNormal18" Color="226,186,108,255"/>
+				<!-- 四格都留一枚 Urbs 徽记位（.lua 的 FillCells 对每格都取 cellId..'Crown'），
+				     但只有第四格在 owned 态会显示 —— 等级严格顺序决定了前三格不可能是 Urbs。 -->
+				<Image ID="RRW_Cell1Crown" Anchor="C,C" Size="32,32" IconSize="32" Icon="ICON_RRW_RANK_URBS" Hidden="1"/>
+				<!-- 特效进度：挂在轨道块**下沿之外**的金色分段条（前三级 3 段，罗马 5 段）。
+				     放在块里会压住罗马格的鹰徽（32 高，几乎占满 34 高的格子）；行高 46、格子 34，
+				     下方有 6px 余量。锚在格子顶上、y = 33（占 33–36 像素），贴着块底悬挂 ——
+				     不写成 B 锚点 + 负 Offset，verify 禁止那种写法（往外推的负偏移踩过坑）。位置写死，
+				     .lua 的 PaintSegments 只染色与显隐。已拥有 = 亮金，可晋升 = 暗金预览，
+				     未开放 = 整条隐藏。放在字形与徽记之后，画在最上层。 -->
+				<Box ID="RRW_Cell1Seg1" Anchor="L,T" Offset="27,33" Size="20,3" Color="0,0,0,0" Hidden="1"/>
+				<Box ID="RRW_Cell1Seg2" Anchor="L,T" Offset="50,33" Size="20,3" Color="0,0,0,0" Hidden="1"/>
+				<Box ID="RRW_Cell1Seg3" Anchor="L,T" Offset="73,33" Size="20,3" Color="0,0,0,0" Hidden="1"/>
+			</Container>
+			<Box ID="RRW_Link1" Anchor="L,C" Offset="326,0" Size="8,4" Color="0,0,0,0"/>
+
+			<Container ID="RRW_Cell2" Anchor="L,C" Offset="334,0" Size="120,34" ConsumeMouse="1">
+				<Image ID="RRW_Cell2Track" Anchor="C,C" Size="120,34" Texture="RRW_Track.dds" Color="0,0,0,0"/>
+				<Label ID="RRW_Cell2Glyph" Anchor="C,C" Style="FontNormal18" Color="226,186,108,255"/>
+				<Image ID="RRW_Cell2Crown" Anchor="C,C" Size="32,32" IconSize="32" Icon="ICON_RRW_RANK_URBS" Hidden="1"/>
+				<Box ID="RRW_Cell2Seg1" Anchor="L,T" Offset="27,33" Size="20,3" Color="0,0,0,0" Hidden="1"/>
+				<Box ID="RRW_Cell2Seg2" Anchor="L,T" Offset="50,33" Size="20,3" Color="0,0,0,0" Hidden="1"/>
+				<Box ID="RRW_Cell2Seg3" Anchor="L,T" Offset="73,33" Size="20,3" Color="0,0,0,0" Hidden="1"/>
+			</Container>
+			<Box ID="RRW_Link2" Anchor="L,C" Offset="454,0" Size="8,4" Color="0,0,0,0"/>
+
+			<Container ID="RRW_Cell3" Anchor="L,C" Offset="462,0" Size="120,34" ConsumeMouse="1">
+				<Image ID="RRW_Cell3Track" Anchor="C,C" Size="120,34" Texture="RRW_Track.dds" Color="0,0,0,0"/>
+				<Label ID="RRW_Cell3Glyph" Anchor="C,C" Style="FontNormal18" Color="226,186,108,255"/>
+				<Image ID="RRW_Cell3Crown" Anchor="C,C" Size="32,32" IconSize="32" Icon="ICON_RRW_RANK_URBS" Hidden="1"/>
+				<Box ID="RRW_Cell3Seg1" Anchor="L,T" Offset="27,33" Size="20,3" Color="0,0,0,0" Hidden="1"/>
+				<Box ID="RRW_Cell3Seg2" Anchor="L,T" Offset="50,33" Size="20,3" Color="0,0,0,0" Hidden="1"/>
+				<Box ID="RRW_Cell3Seg3" Anchor="L,T" Offset="73,33" Size="20,3" Color="0,0,0,0" Hidden="1"/>
+			</Container>
+			<Box ID="RRW_Link3" Anchor="L,C" Offset="582,0" Size="8,4" Color="0,0,0,0"/>
+
+			<Container ID="RRW_Cell4" Anchor="L,C" Offset="590,0" Size="120,34" ConsumeMouse="1">
+				<Image ID="RRW_Cell4Track" Anchor="C,C" Size="120,34" Texture="RRW_Track.dds" Color="0,0,0,0"/>
+				<Label ID="RRW_Cell4Glyph" Anchor="C,C" Style="FontNormal18" Color="226,186,108,255"/>
+				<Image ID="RRW_Cell4Crown" Anchor="C,C" Size="32,32" IconSize="32" Icon="ICON_RRW_RANK_URBS" Hidden="1"/>
+				<Box ID="RRW_Cell4Seg1" Anchor="L,T" Offset="24,33" Size="12,3" Color="0,0,0,0" Hidden="1"/>
+				<Box ID="RRW_Cell4Seg2" Anchor="L,T" Offset="39,33" Size="12,3" Color="0,0,0,0" Hidden="1"/>
+				<Box ID="RRW_Cell4Seg3" Anchor="L,T" Offset="54,33" Size="12,3" Color="0,0,0,0" Hidden="1"/>
+				<Box ID="RRW_Cell4Seg4" Anchor="L,T" Offset="69,33" Size="12,3" Color="0,0,0,0" Hidden="1"/>
+				<Box ID="RRW_Cell4Seg5" Anchor="L,T" Offset="84,33" Size="12,3" Color="0,0,0,0" Hidden="1"/>
+			</Container>
+
+			<!-- 右列动作区：与「当前等级显示」分离。只有这里能点。 -->
+			<Container ID="RRW_ActionArea" Anchor="L,C" Offset="718,0" Size="74,34">
+				<!-- Style="ButtonControl" 已核：Civ6_Styles.xml:515
+				     = Texture Controls_ButtonControl + 9 切片 + StateOffsetIncrement + TabFont，
+				     自带 hover / pressed / disabled 四态，不用自己拼。 -->
+				<GridButton ID="RRW_RowGrantButton" Anchor="C,C" Size="72,30" Style="ButtonControl"/>
+				<Image ID="RRW_RowUrbsBadge" Anchor="C,C" Size="32,32" IconSize="32" Icon="ICON_RRW_CITYBUTTON_RANK" Hidden="1"/>
+				<Label ID="RRW_RowStateGlyph" Anchor="C,C" Style="FontNormal14" Color="168,180,198,205" Hidden="1"/>
+			</Container>
+		</Container>
+	</Instance>
+
+</Context>

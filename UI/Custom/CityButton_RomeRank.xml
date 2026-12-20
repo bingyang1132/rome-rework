@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  罗马重做：罗马共同体 —— 城市面板上的晋升按钮
+  归属任务：T4（UI 三处），spec §4.4(1)「必做」。
+  注册：<AddUserInterfaces> Context=InGame + <Files>；同名 .lua 只进 <Files>（引擎按名自动配对）。
+
+  照抄源：Bavaria 的 UI/Custom/Festival_Celebration_Button.xml（标准独立 mod 写法，零 HD 依赖）。
+  结构与尺寸与原版 CityPanel 的 ActionStack 里那几个按钮一致（44x53 + 38x38 图标）。
+
+  图标：ICON_UNITCOMMAND_PROMOTE —— 原版「单位晋升」命令的图标本体
+  （ICON_ATLAS_UNIT_ACTIONS index 24），spec §4.1 / §4.4(1) 明确要求
+  「icon 复用单位升级的 icon」，指的就是它。
+
+  **尺寸必须是 38 / 50 / 80 之一**：ICON_ATLAS_UNIT_ACTIONS 只声明了这三档
+  （UnitActions38/50/80.dds）。写 32 之类没有的档位会解析不到图集，按钮变空白。
+  下面用 38，与按钮的 44x53 正好匹配。
+
+  本 mod 自家那张桂冠仍注册着（ICON_RRW_CITYBUTTON_RANK，ATLAS_RRW_ICONS index 1，
+  有 32/40/50/100/256 档），但叶片太细，缩到 38px 基本糊成一团金色轮廓，
+  而且玩家对原版晋升图标已有条件反射。想换回去只需改下面这一个 Icon 属性
+  （并把 Size 改成 32 或 40 这类我们自己图集里有的档位），Lua 侧无影响。
+  spec §4.1 原文是「icon 复用单位升级的 icon」；T5 已经画了一张专用的桂冠图标，
+  语义相同且与本 mod 其余 UI 同源，故用自家这张。要改回原版只需把 Icon 换成
+  ICON_UNITCOMMAND_PROMOTE，Lua 侧不用动。
+-->
+<Context Name="RRW_CityButton_RomeRank">
+	<Stack ID="RRW_CityRankButtonStack" Anchor="C,B" StackGrowth="Right" StackPadding="4" Hidden="1">
+		<Button ID="RRW_CityRankButton" Anchor="L,B" Size="44,53" Texture="UnitPanel_ActionButton">
+			<Image ID="RRW_CityRankButtonIcon" Anchor="C,C" Offset="0,-3" Size="38,38" Icon="ICON_UNITCOMMAND_PROMOTE"/>
+		</Button>
+	</Stack>
+</Context>

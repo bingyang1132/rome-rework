@@ -1,0 +1,260 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Mod id="461776bf-30be-4cdc-a5b1-74902b79c058" version="4">
+  <Properties>
+    <Name>LOC_RRW_ROME_REWORK_NAME</Name>
+    <Description>LOC_RRW_ROME_REWORK_DESCRIPTION</Description>
+    <Created>1789690606</Created>
+    <Teaser>LOC_RRW_ROME_REWORK_TEASER</Teaser>
+    <Authors>机动战士高俅</Authors>
+    <CompatibleVersions>1.2,2.0</CompatibleVersions>
+    <AffectsSavedGames>1</AffectsSavedGames>
+    <SupportsMultiplayer>0</SupportsMultiplayer>
+    <SupportsHotSeat>0</SupportsHotSeat>
+  </Properties>
+
+  <!-- Mod 基本信息文本 -->
+  <LocalizedText>
+    <Text id="LOC_RRW_ROME_REWORK_NAME">
+      <en_US>Rome: Orbis Romanus</en_US>
+      <zh_Hans_CN>罗马重做：罗马共同体</zh_Hans_CN>
+    </Text>
+    <Text id="LOC_RRW_ROME_REWORK_DESCRIPTION">
+      <en_US>A standalone rework of Rome. Playable on Gathering Storm alone; adapts itself when Harmony in Diversity (HD) is installed.[NEWLINE][ICON_Bullet] City ranks (new civilization ability Orbis Romanus): you grant each Roman city a rank yourself, and each rank brings its own bonuses. Grants are limited and unlock gradually as the game goes on.[NEWLINE][ICON_Bullet] Municipium: districts and development.[NEWLINE][ICON_Bullet] Colonia: buildings and Trade Routes.[NEWLINE][ICON_Bullet] Metropolis: an extra district slot and adjacency.[NEWLINE][ICON_Bullet] Urbs (the capital): domestic Trade Routes to Rome bring large rewards to the cities at both ends.[NEWLINE][ICON_Bullet] Roman laws: after the civic Code of Laws, and the first time you adopt a Tier 1, 2, 3 and 4 government, Rome enacts a law, each a choice between two that rewrites a rank rule. Five laws in all.[NEWLINE][ICON_Bullet] Bath (unique district): can also be completed instantly.[NEWLINE][ICON_Bullet] The Legion and the leader are unchanged.[NEWLINE]https://github.com/bingyang1132/rome-rework</en_US>
+      <zh_Hans_CN>独立的罗马文明重做。只装风云变幻也能玩，装了「和而不同」（HD）会自动加载适配层。[NEWLINE][ICON_Bullet] 城市等级（新文明特色能力「罗马共同体」）：罗马的每座城市由你亲手授予等级，每一级带来独特加成。名额有限，随游戏进展逐渐解锁。[NEWLINE][ICON_Bullet] 自治市：区域与发展。[NEWLINE][ICON_Bullet] 特许市：建筑与商路。[NEWLINE][ICON_Bullet] 都会：额外区域位与相邻加成。[NEWLINE][ICON_Bullet] 罗马（首都）：连接到罗马的国内商路给两端城市带来大量收益。[NEWLINE][ICON_Bullet] 罗马法：完成市政「法典」后，以及首次采用一、二、三、四级政体时，各颁布一部罗马法，每部二选一，改写一条等级规则。共五部。[NEWLINE][ICON_Bullet] 浴场（特色区域）：新增可立即建造完成。[NEWLINE][ICON_Bullet] 军团和领袖不变。[NEWLINE]https://github.com/bingyang1132/rome-rework</zh_Hans_CN>
+    </Text>
+    <Text id="LOC_RRW_ROME_REWORK_TEASER">
+      <en_US>Rome reworked around city ranks you grant yourself and Roman laws.</en_US>
+      <zh_Hans_CN>围绕「由你授予的城市等级」和罗马法重做的罗马。</zh_Hans_CN>
+    </Text>
+  </LocalizedText>
+
+  <!-- 模组前置：只写 R&F 与 GS。绝不要把「和而不同」写进来，那会让没装 HD 的人加载不了 -->
+  <Dependencies>
+    <Mod id="1B28771A-C749-434B-9053-D1380C553DE9" title="Expansion: Rise and Fall" />
+    <Mod id="4873eb62-8ccc-4574-b784-dda455e74e68" title="Expansion: Gathering Storm" />
+  </Dependencies>
+
+  <!-- 加载标准 -->
+  <ActionCriteria>
+    <Criteria id="Expansion2">
+      <RuleSetInUse>RULESET_EXPANSION_2</RuleSetInUse>
+    </Criteria>
+    <!-- 和而不同 -->
+    <Criteria id="HD_Adapt">
+      <ModInUse>521b8777-0977-4859-a5ee-3e411a732e5c</ModInUse>
+    </Criteria>
+  </ActionCriteria>
+
+  <!-- 前端加载 -->
+  <FrontEndActions>
+    <UpdateDatabase id="RRW_DATABASE_FRONTEND">
+      <Properties><LoadOrder>1</LoadOrder></Properties>
+      <File>Configs/PlayerItems.sql</File>
+    </UpdateDatabase>
+    <UpdateIcons id="RRW_ICON_FRONTEND">
+      <File>Icons/Icons.xml</File>
+    </UpdateIcons>
+    <UpdateText id="RRW_TEXT_FRONTEND">
+      <Properties><LoadOrder>20000</LoadOrder></Properties>
+      <File>Texts/Texts.sql</File>
+    </UpdateText>
+    <UpdateText id="RRW_TEXT_FRONTEND_HD" criteria="HD_Adapt">
+      <Properties><LoadOrder>20010</LoadOrder></Properties>
+      <File>Texts/Text_HD.sql</File>
+    </UpdateText>
+  </FrontEndActions>
+
+  <!-- 游戏加载 -->
+  <InGameActions>
+    <!-- LoadOrder 1：资源最早进 VFS -->
+    <ImportFiles id="RRW_IMPORT" criteria="Expansion2">
+      <Properties><LoadOrder>1</LoadOrder></Properties>
+      <File>UI/Additions/RRW_UI_Utils.lua</File>
+      <!-- 百科页面模板：原版 CivilopediaScreen.lua 按「CivilopediaPage_」前缀自动 include，只需进 VFS -->
+      <File>UI/Civilopedia/CivilopediaPage_RRW_OrbisRomanus.lua</File>
+      <File>Textures/RRW_Icons_32.dds</File>
+      <File>Textures/RRW_Icons_40.dds</File>
+      <File>Textures/RRW_Icons_50.dds</File>
+      <File>Textures/RRW_Icons_100.dds</File>
+      <File>Textures/RRW_Icons_256.dds</File>
+      <File>Textures/RRW_LaunchBar.dds</File>
+      <File>Textures/RRW_Ranks_32.dds</File>
+      <File>Textures/RRW_Ranks_40.dds</File>
+      <File>Textures/RRW_Ranks_50.dds</File>
+      <File>Textures/RRW_Ranks_100.dds</File>
+      <File>Textures/RRW_UI_Marble.dds</File>
+      <File>Textures/RRW_UI_Frame.dds</File>
+      <File>Textures/RRW_UI_Meander.dds</File>
+      <File>Textures/RRW_Track.dds</File>
+      <File>Textures/RRW_Laws_38.dds</File>
+      <File>Textures/RRW_Laws_128.dds</File>
+    </ImportFiles>
+
+    <!-- LoadOrder 12001：建表早于一切引用 -->
+    <UpdateDatabase id="RRW_DATABASE_DEFINATIONS" criteria="Expansion2">
+      <Properties><LoadOrder>12001</LoadOrder></Properties>
+      <File>Database/RRW_TableDefinations.sql</File>
+    </UpdateDatabase>
+
+    <!-- LoadOrder 12500：硬约束。在 HD 的 12000 之后、HD 的 tier(16001) /
+         辐射(25000) / HD_Last(30000) 三套扫描之前，把虚拟建筑塞进 HD_DUMMY_BUILDINGS -->
+    <UpdateDatabase id="RRW_DATABASE_EARLY_HD" criteria="HD_Adapt">
+      <Properties><LoadOrder>12500</LoadOrder></Properties>
+      <File>Database/HD_Adapt_Early.sql</File>
+    </UpdateDatabase>
+
+    <!-- LoadOrder 20000：主体 SQL，晚于 HD 主体与 Horse 的 20000 -->
+    <UpdateDatabase id="RRW_DATABASE" criteria="Expansion2">
+      <Properties><LoadOrder>20000</LoadOrder></Properties>
+      <File>Database/Requirements.sql</File>
+      <File>Database/UA_Ranks.sql</File>
+      <File>Database/UA_Metropolis.sql</File>
+      <File>Database/UD_Bath.sql</File>
+      <File>Database/Legacy_ProjectsShim.sql</File>
+      <File>Database/Leges.sql</File>
+      <File>Database/Notifications.sql</File>
+      <File>Database/Civilopedia.sql</File>
+    </UpdateDatabase>
+
+    <!-- LoadOrder 20010：覆盖本 mod 自己刚写的通用值 -->
+    <UpdateDatabase id="RRW_DATABASE_HD" criteria="HD_Adapt">
+      <Properties><LoadOrder>20010</LoadOrder></Properties>
+      <File>Database/HD_Adapt.sql</File>
+    </UpdateDatabase>
+
+    <!-- LoadOrder 20021：HD 专属。把 @20000 建出的虚拟建筑（专家、罗马法、旧项目垫片）
+         登记进 HD_DUMMY_BUILDINGS。必须晚于 20000、早于 HD 的辐射扫描(25000)与 HD_Last(30000)。 -->
+    <UpdateDatabase id="RRW_DATABASE_DUMMIES_HD" criteria="HD_Adapt">
+      <Properties><LoadOrder>20021</LoadOrder></Properties>
+      <File>Database/HD_Adapt_Dummies.sql</File>
+    </UpdateDatabase>
+
+    <!-- LoadOrder 200000：全局最后，做枚举与兜底清理 -->
+    <UpdateDatabase id="RRW_DATABASE_LAST" criteria="Expansion2">
+      <Properties><LoadOrder>200000</LoadOrder></Properties>
+      <File>Database/Last.sql</File>
+    </UpdateDatabase>
+
+    <!-- 图标：IconTextureAtlases 必须排在 IconDefinitions 之前（在 Icons.xml 内部保证） -->
+    <UpdateIcons id="RRW_ICON" criteria="Expansion2">
+      <File>Icons/Icons.xml</File>
+    </UpdateIcons>
+
+    <!-- 文本：后写覆盖先写 -->
+    <UpdateText id="RRW_TEXT" criteria="Expansion2">
+      <Properties><LoadOrder>20000</LoadOrder></Properties>
+      <File>Texts/Texts.sql</File>
+    </UpdateText>
+    <!-- LoadOrder 20007：罗马法（0.3.0）的全部文案。只在游戏内用，主菜单不加载。 -->
+    <UpdateText id="RRW_TEXT_LEGES" criteria="Expansion2">
+      <Properties><LoadOrder>20007</LoadOrder></Properties>
+      <File>Texts/Texts_Leges.sql</File>
+    </UpdateText>
+    <!-- LoadOrder 20008：百科「罗马共同体」页面组的文案（页面数据 Database/Civilopedia.sql 也只在游戏内）。 -->
+    <UpdateText id="RRW_TEXT_PEDIA" criteria="Expansion2">
+      <Properties><LoadOrder>20008</LoadOrder></Properties>
+      <File>Texts/Texts_Pedia.sql</File>
+    </UpdateText>
+    <UpdateText id="RRW_TEXT_HD" criteria="HD_Adapt">
+      <Properties><LoadOrder>20010</LoadOrder></Properties>
+      <File>Texts/Text_HD.sql</File>
+    </UpdateText>
+
+    <!-- Gameplay 脚本：晚于 HD 的 16017。RRW_GP_Utils.lua 必须最先加载 -->
+    <AddGameplayScripts id="RRW_SCRIPTS_GAMEPLAY" criteria="Expansion2">
+      <Properties><LoadOrder>20000</LoadOrder></Properties>
+      <File>Gameplay/RRW_GP_Utils.lua</File>
+      <File>Gameplay/RRW_Ranks.lua</File>
+      <File>Gameplay/RRW_Metropolis.lua</File>
+      <File>Gameplay/RRW_Leges.lua</File>
+      <File>Gameplay/RRW_AI.lua</File>
+    </AddGameplayScripts>
+    <AddGameplayScripts id="RRW_SCRIPTS_GAMEPLAY_HD" criteria="HD_Adapt">
+      <Properties><LoadOrder>20000</LoadOrder></Properties>
+      <File>Gameplay/RRW_Ranks_HD.lua</File>
+    </AddGameplayScripts>
+
+    <!-- UI：只列 .xml，同名 .lua 由引擎按名自动配对，但必须出现在底部 <Files> 里 -->
+    <AddUserInterfaces id="RRW_UI_CUSTOM" criteria="Expansion2">
+      <Properties>
+        <Context>InGame</Context>
+      </Properties>
+      <!-- RRW_Bridge 是个空 context，只为给 UI 专有 API 的包装一个运行环境，
+           供 gameplay 侧隔着 ExposedMembers 调用（localization-plan §10.2b 第 2 条）。
+           排在最前，保证桥先于用它的面板就绪。 -->
+      <File>UI/Custom/RRW_Bridge.xml</File>
+      <File>UI/Custom/CityButton_RomeRank.xml</File>
+      <File>UI/Custom/RomeRank_Panel.xml</File>
+      <File>UI/Custom/RomeRank_LaunchButton.xml</File>
+      <!-- 罗马法「百年祭敕令」的着力点选择弹窗。同名 .lua 由引擎按名自动配对，只进底部 <Files>。 -->
+      <File>UI/Custom/RRW_LegesCommemoration.xml</File>
+      <!-- 罗马法颁布弹窗：通知栏与左上角面板的铜表格共用。 -->
+      <File>UI/Custom/RRW_LegesPopup.xml</File>
+    </AddUserInterfaces>
+  </InGameActions>
+
+  <!-- 文件导入。必须列出每一个文件，大小写与实际路径完全一致 -->
+  <Files>
+    <File>Configs/PlayerItems.sql</File>
+
+    <File>Database/RRW_TableDefinations.sql</File>
+    <File>Database/Requirements.sql</File>
+    <File>Database/UA_Ranks.sql</File>
+    <File>Database/UA_Metropolis.sql</File>
+    <File>Database/UD_Bath.sql</File>
+    <File>Database/Notifications.sql</File>
+    <File>Database/HD_Adapt_Early.sql</File>
+    <File>Database/HD_Adapt.sql</File>
+    <File>Database/HD_Adapt_Dummies.sql</File>
+    <File>Database/Legacy_ProjectsShim.sql</File>
+    <File>Database/Leges.sql</File>
+    <File>Database/Civilopedia.sql</File>
+    <File>Database/Last.sql</File>
+
+    <File>Icons/Icons.xml</File>
+
+    <File>Texts/Texts.sql</File>
+    <File>Texts/Texts_Leges.sql</File>
+    <File>Texts/Texts_Pedia.sql</File>
+    <File>Texts/Text_HD.sql</File>
+
+    <File>Gameplay/RRW_GP_Utils.lua</File>
+    <File>Gameplay/RRW_Ranks.lua</File>
+    <File>Gameplay/RRW_Metropolis.lua</File>
+    <File>Gameplay/RRW_Leges.lua</File>
+    <File>Gameplay/RRW_AI.lua</File>
+    <File>Gameplay/RRW_Ranks_HD.lua</File>
+
+    <File>UI/Additions/RRW_UI_Utils.lua</File>
+    <File>UI/Custom/RRW_Bridge.lua</File>
+    <File>UI/Custom/RRW_Bridge.xml</File>
+    <File>UI/Custom/CityButton_RomeRank.lua</File>
+    <File>UI/Custom/CityButton_RomeRank.xml</File>
+    <File>UI/Custom/RomeRank_Panel.lua</File>
+    <File>UI/Custom/RomeRank_Panel.xml</File>
+    <File>UI/Custom/RomeRank_LaunchButton.lua</File>
+    <File>UI/Custom/RomeRank_LaunchButton.xml</File>
+    <File>UI/Custom/RRW_LegesCommemoration.lua</File>
+    <File>UI/Custom/RRW_LegesCommemoration.xml</File>
+    <File>UI/Custom/RRW_LegesPopup.lua</File>
+    <File>UI/Custom/RRW_LegesPopup.xml</File>
+    <File>UI/Civilopedia/CivilopediaPage_RRW_OrbisRomanus.lua</File>
+
+    <File>Textures/RRW_Icons_32.dds</File>
+    <File>Textures/RRW_Icons_40.dds</File>
+    <File>Textures/RRW_Icons_50.dds</File>
+    <File>Textures/RRW_Icons_100.dds</File>
+    <File>Textures/RRW_Icons_256.dds</File>
+    <File>Textures/RRW_LaunchBar.dds</File>
+    <File>Textures/RRW_Ranks_32.dds</File>
+    <File>Textures/RRW_Ranks_40.dds</File>
+    <File>Textures/RRW_Ranks_50.dds</File>
+    <File>Textures/RRW_Ranks_100.dds</File>
+    <File>Textures/RRW_UI_Marble.dds</File>
+    <File>Textures/RRW_UI_Frame.dds</File>
+    <File>Textures/RRW_UI_Meander.dds</File>
+    <File>Textures/RRW_Track.dds</File>
+    <File>Textures/RRW_Laws_38.dds</File>
+    <File>Textures/RRW_Laws_128.dds</File>
+  </Files>
+</Mod>

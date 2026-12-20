@@ -1,0 +1,32 @@
+-- 罗马重做：罗马共同体 —— 开局选人界面
+-- 归属任务：T0（骨架）。只在 FrontEndActions 里加载（LoadOrder 1）。
+--
+-- ===========================================================================
+-- 本文件故意**不做任何改动**。原因写在下面，别再加回来。
+-- ===========================================================================
+--
+-- 一度这里写过：
+--     update Players set LeaderAbilityName = 'LOC_TRAIT_CIVILIZATION_ALL_ROADS_TO_ROME_NAME',
+--                        LeaderAbilityDescription = '..._DESCRIPTION'
+--      where LeaderType in ('LEADER_TRAJAN', 'LEADER_JULIUS_CAESAR');
+--
+-- 这条语句有两个错，实机已经暴露（图拉真与凯撒的**领袖**能力文本被换成了文明能力）：
+--
+-- 1) **列选错了。** 配置库 Players 表把文明能力与领袖能力分开存：
+--        CivilizationAbilityName / CivilizationAbilityDescription  <- 文明能力（UA）
+--        LeaderAbilityName       / LeaderAbilityDescription        <- 领袖能力（LA）
+--    我们重做的是 UA，却写进了 LA 的列，等于把图拉真的「图拉真圆柱」、
+--    凯撒的 LA 文本覆盖掉了。
+--
+-- 2) **根本不需要改。** 实库核对（DebugConfiguration.sqlite）：
+--        ('Players:StandardPlayers', 'CIVILIZATION_ROME', 'LEADER_TRAJAN',
+--         CivilizationAbilityName        = 'LOC_TRAIT_CIVILIZATION_ALL_ROADS_TO_ROME_NAME',
+--         CivilizationAbilityDescription = 'LOC_TRAIT_CIVILIZATION_ALL_ROADS_TO_ROME_DESCRIPTION')
+--    这两列**本来就指向 trait 的 LOC tag**。规格书 §12.1 定的就是「沿用现有 TraitType，
+--    只替换这两行文本」，而 Texts/Texts.sql 已经替换了。选人界面读的是同一个 tag，
+--    所以新 UA 文本会自动显示出来，一行 SQL 都不用写。
+--
+-- 结论：只有当重做**新建** TraitType（我们没有）、或要改选人界面的图标 / 排序时，
+-- 这个文件才需要内容。
+--
+-- 文件保留（modinfo 已登记）以承载这段说明；Civ6 允许纯注释脚本。

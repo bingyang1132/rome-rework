@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  罗马重做：罗马共同体 —— 罗马法「百年祭敕令」的着力点选择弹窗
+  0.3.0前叫 RRW_CommemorationPicker.xml，属于已删除的世纪祭典项目，现归罗马法复用。
+  注册：<AddUserInterfaces> Context=InGame + <Files>；同名 .lua 只进 <Files>。
+
+  ===========================================================================
+  结构照 Mods/xhh-civ-bavaria/UI/Custom/Festival_Celebration_Panel.xml
+  ===========================================================================
+  一个居中的模态窗 + 可滚动的候选列表 + 确认键 + 右上关闭键，
+  列表项用 <Instance> + InstanceManager 生成。
+  内容语义（哪些着力点算「本时代」、选中之后挂哪些修饰符）照
+  Civ6HarmonyInDiversity/UI/Custom/China_Panel.lua 与
+  Civ6HarmonyInDiversity/Gameplay/CivilizationTraits.lua:173。
+
+  **没有照抄中国那一版的年代皮肤**（Ages_ParchmentGolden / Ages_FrameHeroic 之类）：
+  那套要按玩家当前是黑暗/普通/黄金/英雄时代换四套贴图，与世纪祭典无关，
+  白白多四条实机才能验的分支。这里用通用的 WindowFrameHUD。
+
+  ===========================================================================
+  用到的原版资产，逐个核实过（localization-plan §10.2b 第 3 条）
+  ===========================================================================
+  Style（全部声明在 Base/Assets/UI/Civ6_Styles.xml）：
+    WindowFrameHUD / CloseButtonSmall / Slider_Blue / MainButton /
+    FontFlair22 / FontFlair16 / FontNormal12 / FontNormal14 / FontNormalMedium14
+  Texture：Controls_ButtonControl.dds（Bavaria 的列表项用的同一张）
+  图标：着力点图标在 .lua 里 SetIcon("ICON_" .. CommemorationType) 动态设，
+        XML 里不写死 —— 这些是原版图集，档位与我们无关，
+        而且 HD 的着力点还会通过 GameInfo.CommemorationIcons 改名。
+
+  ===========================================================================
+  锚点偏移（playbook §1.5）
+  ===========================================================================
+  R / B 锚点的 Offset **正数往容器里面**。本文件里除了关闭键（原版窗口关闭键
+  本来就骑在边框上，verify.py 对 *CloseButton* 有豁免）以外，一律写正数。
+-->
+<Context>
+
+  <Grid ID="RRWSaecPanel" Anchor="C,C" Size="430,560" Hidden="1" ConsumeMouse="1"
+        Texture="RRW_UI_Marble.dds" SliceCorner="2,2" SliceSize="426,556" SliceTextureSize="430,560">
+
+    <!-- 整窗的底与外框：与总览面板同一套罗马风 UI 套件。窗口自己贴 RRW_UI_Marble.dds 的左上
+         430x560（1:1，不拉伸），RRWSaecFrame 铺九宫格外框（角 48 / 中段 32，中心透明）。
+         原来 WindowFrameHUD 只是个半透明边框、下面再垫一层深蓝 Box，现在大理石本身不透明，两层都不要了。 -->
+    <Grid ID="RRWSaecFrame" Anchor="C,C" Size="parent,parent"
+          Texture="RRW_UI_Frame.dds" SliceCorner="48,48" SliceSize="32,32" SliceTextureSize="128,128"/>
+
+    <Label ID="RRWSaecTitle"     Anchor="C,T" Offset="0,14" Style="FontFlair22"  String="LOC_RRW_LEGES_COMMEM_TITLE"
+           Color="248,226,168,255" FontStyle="Shadow" EffectColor="0,0,0,200"/>
+    <!-- 副标题「选择一个<时代>的着力点，其效果将永久保留。」
+         文案 tag 里有 {1_EraName}，所以**不能**在这里用 String= 静态设，
+         由 .lua 带参数 Locale.Lookup 之后 SetText。 -->
+    <Label ID="RRWSaecSubHeader" Anchor="C,T" Offset="0,48" Style="FontNormal14" WrapWidth="380"
+           Color="226,234,246,240" FontStyle="Stroke" EffectColor="0,0,0,170"/>
+    <!-- 当前时代名，由 .lua 填 -->
+    <Label ID="RRWSaecEra"       Anchor="C,T" Offset="0,74" Style="FontNormal12"
+           Color="206,186,138,235" FontStyle="Stroke" EffectColor="0,0,0,170"/>
+
+    <ScrollPanel ID="RRWSaecScroll" Anchor="C,T" Offset="0,100" Size="Parent-24,Parent-172" Vertical="1">
+      <Stack ID="RRWSaecStack" StackGrowth="Bottom" StackPadding="3"/>
+      <ScrollBar Anchor="R,T" Offset="12,0" AnchorSide="I,I" Style="Slider_Blue" Length="parent"/>
+    </ScrollPanel>
+
+    <!-- 本时代一个着力点都没有时显示（理论上不会发生，但不留空白窗） -->
+    <Label ID="RRWSaecEmpty" Anchor="C,C" Style="FontNormal14" WrapWidth="360" Hidden="1"
+           String="LOC_RRW_LEGES_COMMEM_EMPTY"/>
+
+    <GridButton ID="RRWSaecConfirm" Anchor="C,B" Offset="0,14" Size="200,41" Style="MainButton"
+                String="LOC_RRW_LEGES_COMMEM_CONFIRM" Disabled="1"/>
+
+    <Button ID="RRWSaecCloseButton" Anchor="R,T" Style="CloseButtonSmall" Offset="-11,-9"/>
+  </Grid>
+
+  <Instance Name="RRWSaecItemInstance">
+    <Container ID="RRWSaecItem" Size="376,Auto">
+      <GridButton ID="RRWSaecItemButton" Size="Parent,Auto" AutoSizePadding="0,10" Style="FontFlair16"
+                  Texture="Controls_ButtonControl.dds" SliceCorner="10,10" SliceSize="1,1"
+                  SliceTextureSize="24,24" StateOffsetIncrement="0,24">
+        <!-- 条目内再压一层深底：Controls_ButtonControl 本身是偏亮的蓝，
+             金色标题压在上面几乎读不出来。**这个 Box 必须是第一个子控件** ——
+             同级控件按书写顺序自下往上叠，写在后面就会盖住图标和文字。 -->
+        <Box   ID="RRWSaecItemScrim" Anchor="C,C" Size="parent,parent" Color="10,14,26,150"/>
+        <Image ID="RRWSaecItemIcon"  Anchor="L,T" Offset="8,10" Size="38,38"/>
+        <!-- 颜色显式给高对比值，不吃 Style 的默认色；再加描边兜底。 -->
+        <Label ID="RRWSaecItemName"  Offset="54,8"  Style="FontFlair16"        WrapWidth="300"
+               Color="248,226,168,255" FontStyle="Shadow" EffectColor="0,0,0,200"/>
+        <Label ID="RRWSaecItemBonus" Offset="54,32" Style="FontNormalMedium14" WrapWidth="300"
+               Color="226,234,246,242" FontStyle="Stroke" EffectColor="0,0,0,170"/>
+      </GridButton>
+    </Container>
+  </Instance>
+
+</Context>
