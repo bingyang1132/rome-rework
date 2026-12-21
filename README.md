@@ -146,8 +146,6 @@ rome-rework/
 ## 致谢
 
 - **和而不同（HD）**：本 mod 的 HD 适配层，以及虚拟建筑、「对应产出」等若干数据写法参照了 HD 的约定。
-- **马而不同（Horse）**：都会 / 罗马「国内商路获得国际目的地产出」的生成式 SQL 由其移植而来（`Database/UA_Metropolis.sql` 注明了出处与改动）。
-- **Maya Rework**：等级名额通知的数据定义参照了其长历法通知的写法（`Database/Notifications.sql`）。
 
 ## 许可
 
