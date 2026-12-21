@@ -13,7 +13,8 @@
 insert or replace into HD_DUMMY_BUILDINGS (BuildingType)
   select BuildingType from Buildings where BuildingType like 'BUILDING_RRW_EXPERT_%';
 
--- 罗马法的五栋：拉丁权、两栋资历、新罗马 / 四帝共治的系数座（Database/Leges.sql）。
+-- 罗马法的载体（Database/Leges.sql）：BUILDING_RRW_LAW_*（城界、尤利乌斯市政法、新罗马 / 四帝共治的系数座、
+-- 0.3.x 拉丁权的旧载体）与 BUILDING_RRW_SENIOR_*（晋升阶梯的四栋资历）。按前缀整批登记，新加的自动跟上。
 insert or replace into HD_DUMMY_BUILDINGS (BuildingType)
   select BuildingType from Buildings where BuildingType like 'BUILDING_RRW_LAW_%';
 insert or replace into HD_DUMMY_BUILDINGS (BuildingType)

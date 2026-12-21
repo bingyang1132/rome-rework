@@ -34,7 +34,9 @@ end
 -- ---------------------------------------------------------------------------
 -- 常量
 -- ---------------------------------------------------------------------------
--- 3% 是规格书 §6.3 定死的数值，不要改。
+-- 基础 3% 是规格书 §6.3 定死的数值，不要改。罗马法会改它（安东尼努斯敕令：罗马城 4%；
+-- 罗马和平：翻倍），所以每条商路给多少一律问 RRW.GetRoutePctPerRoute（RRW_GP_Utils.lua）。
+-- 这里的常量只在那个函数缺失时兜底。
 local PCT_PER_ROUTE = 3;
 
 -- 二进制折叠的 key。必须与 UA_Metropolis.sql 里 requirement 的 PropertyName 前缀
@@ -123,12 +125,12 @@ function RRW_RefreshMetropolisYields(playerId)
 
     local tracked = {};
 
-    -- 罗马法「罗马和平」（0.3.0）：每条抵达的国内商路按两条算（3% -> 6%）。
-    -- 位修饰符只挂在罗马城与新罗马 / 四帝共治的系数座上，别的都会写了也不生效，
-    -- 所以直接整体乘倍数即可。BinaryCompress 的上限是 255%（8 位）。
-    local multiplier = 1;
-    if RRW.GetRouteCoefficientMultiplier ~= nil then
-        multiplier = RRW.GetRouteCoefficientMultiplier(playerId) or 1;
+    -- 罗马法：安东尼努斯敕令（0.4.0）让罗马城每条 4%，罗马和平再翻倍（罗马城最高 8%）。
+    -- 位修饰符只挂在罗马城与新罗马 / 四帝共治的系数座上，别的都会写了也不生效。
+    -- BinaryCompress 的上限是 255%（8 位）：8% 时要 32 条抵达罗马的国内商路才封顶。
+    local function PctPerRoute(city)
+        if RRW.GetRoutePctPerRoute == nil then return PCT_PER_ROUTE; end
+        return RRW.GetRoutePctPerRoute(playerId, RRW.GetCityRank(city) >= RRW.RANK_URBS) or PCT_PER_ROUTE;
     end
 
     for _, city in cities:Members() do
@@ -140,7 +142,7 @@ function RRW_RefreshMetropolisYields(playerId)
 
                 local pct = 0;
                 if RRW.GetCityRank(city) >= RRW.RANK_METROPOLIS then
-                    pct = PCT_PER_ROUTE * multiplier * CountIncomingDomesticRoutes(city);
+                    pct = PctPerRoute(city) * CountIncomingDomesticRoutes(city);
                 end
 
                 WritePlot(plot, pct);

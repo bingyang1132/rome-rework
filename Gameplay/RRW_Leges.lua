@@ -15,17 +15,20 @@
 --      不阻塞结束回合、不自动消失；AI：直接颁布该阶第一项（设计方：AI 用不用得好不重要）。
 --   2) 颁布：GameEvents.RRW_EnactLaw { Stage, Slot, CityId } —— UI 弹窗经
 --      UI.RequestPlayerOperation(..., EXECUTE_SCRIPT, ...) 调到这里。
---   3) 每部法律的效果。名额类（城界 / 尤利乌斯法 / 安东尼努斯敕令 / 殖民法的豁免）
---      直接写在 RRW_GP_Utils.lua 的名额函数里；系数倍数（罗马和平）在 RRW_Metropolis.lua；
+--   3) 每部法律的效果（0.4.0 的阶与效果见 Database/Leges.sql 文件头）。名额类（殖民法 / 拉丁权 /
+--      安东尼努斯敕令）直接写在 RRW_GP_Utils.lua 的名额函数里；商路系数（安东尼努斯敕令的 4%、
+--      罗马和平的翻倍）在 RRW_GP_Utils.GetRoutePctPerRoute，由 RRW_Metropolis.lua 下发；
 --      自治市的资历在 RRW_Ranks.lua 的 RefreshMunicipiumDoubling。本文件负责的是
---      「要放虚拟建筑 / 要一次性授予等级」的那几部：
---        拉丁权     自治市 + 2 个专业化区域 -> BUILDING_RRW_LAW_LATIN
+--      「要放虚拟建筑 / 要挂修饰符 / 要一次性授予等级」的那几部：
+--        城界       首都 -> BUILDING_RRW_LAW_POMERIUM（迁都时跟着走）
 --        晋升阶梯   特许市 / 都会资历满 10 回合（从颁布与获得等级中较晚的一回合起算）
 --                   -> BUILDING_RRW_SENIOR_COLONIA / _METROPOLIS（翻倍要求降一档，Leges.sql §3.2 / §3.3）；
 --                   满 20 回合 -> BUILDING_RRW_SENIOR_COLONIA_FULL / _METROPOLIS_FULL
---        殖民法     前 3 座自建的非首都城市 -> 特许市 + 豁免标记
+--        殖民法     颁布时挂一次两条玩家级修饰符：开拓者 +25% 生产力（RRW_COLONIAE_SETTLER_PRODUCTION）、
+--                   之后亲手建立的城市 +1 人口（RRW_COLONIAE_NEW_CITY_POPULATION，NewOnly）
+--        尤利乌斯市政法  每座有等级的城市 -> BUILDING_RRW_LAW_LEX_JULIA（专业化区域给伟人点，Leges.sql §3.1）
 --        安东尼努斯 所有城市 -> 特许市（以后得到的城也是）
---        百年祭敕令 人类：置 pending，弹窗选着力点；AI：取当前时代第一个着力点
+--        百年祭敕令 人类：置 pending，弹窗选古典时代的着力点；AI：取古典时代第一个着力点
 --        新罗马 / 四帝共治  指定 1 / 2 座都会为系数座 -> 座建筑（挂罗马同款系数位修饰符）
 --   4) 系数座的指定：GameEvents.RRW_DesignateSeat { Stage, CityId }（颁布时没选、或座丢了以后补选）。
 --
@@ -37,11 +40,12 @@
 --         RRW_LAW_STAGE_OPEN_<n>   1 = 已开放
 --         RRW_LAW_NOTIFIED_<n>     1 = 这个阶的通知已经发过
 --         RRW_LAW_SEAT_<n>_<k>     系数座城市 id；-1 = 空
---         RRW_COLONIAE_GRANTED     殖民法已经授予了几座（上限 3）
+--         RRW_COLONIAE_ATTACHED    1 = 殖民法的两条修饰符已经挂过（0.4.0）
+--         （0.3.x 的 RRW_COLONIAE_GRANTED 不再读写）
 --         RRW_MAX_GOV_TIER         曾经达到的最高政体层级（RRW_GP_Utils.RecordGovernmentTier 维护）
 --         RRW_LAW_SAEC_PENDING     1 = 百年祭敕令颁布后还欠着一次着力点选择
 --         RRW_LEGACY_MIGRATED      1 = 0.2.x 旧存档的迁移已经做过
---   城市  RRW_COLONIA_EXEMPT       1 = 殖民法授予，不占特许市名额
+--   城市  （0.3.x 的 RRW_COLONIA_EXEMPT 不再读，城市易主时 RRW_Ranks.lua 顺手清掉）
 --         RRW_RANK_SINCE_<level>   获得该等级的回合（RRW_Ranks.GrantRankBuilding 记）
 --   晋升阶梯的资历起点 = max(颁布回合, 获得等级回合)，见 RRW_GP_Utils.GetSeniorityStart。
 -- ===========================================================================
@@ -57,7 +61,9 @@ end
 local NOTIFICATION_TYPE    = 'NOTIFICATION_ROME_LAW_AVAILABLE';
 local NOTIFIED_TAG         = 'RRW_LAW_NOTIFIED_';
 local SEAT_TAG             = 'RRW_LAW_SEAT_';
-local COLONIAE_GRANTED_TAG = 'RRW_COLONIAE_GRANTED';
+local COLONIAE_ATTACHED_TAG = 'RRW_COLONIAE_ATTACHED';
+-- 殖民法的两条玩家级修饰符（Database/Leges.sql §3.0b）：开拓者 +25% 生产力、新建立的城市 +1 人口。
+local COLONIAE_MODIFIERS = { 'RRW_COLONIAE_SETTLER_PRODUCTION', 'RRW_COLONIAE_NEW_CITY_POPULATION' };
 
 RRW.LAW_SEAT_TAG = SEAT_TAG;
 
@@ -66,7 +72,9 @@ local function BuildingIndex(buildingType)
     return info and info.Index or nil;
 end
 
-local LATIN_INDEX          = BuildingIndex(RRW.LAW_BUILDING_LATIN);
+local LATIN_INDEX          = BuildingIndex(RRW.LAW_BUILDING_LATIN);       -- 0.3.x 旧载体，只摘不放
+local POMERIUM_INDEX       = BuildingIndex(RRW.LAW_BUILDING_POMERIUM);
+local LEX_JULIA_INDEX      = BuildingIndex(RRW.LAW_BUILDING_LEX_JULIA);
 local SENIOR_COLONIA_INDEX = BuildingIndex(RRW.SENIOR_COLONIA_BUILDING);
 local SENIOR_METRO_INDEX   = BuildingIndex(RRW.SENIOR_METRO_BUILDING);
 local SENIOR_COLONIA_FULL_INDEX = BuildingIndex(RRW.SENIOR_COLONIA_FULL_BUILDING);
@@ -240,12 +248,15 @@ function RRW.RefreshLawCity(playerId, city)
     if city == nil then return; end
     local rank = RRW.GetCityRank(city);
 
-    -- 拉丁权：恰好是自治市、2 个及以上专业化区域。晋升为特许市后摘掉（特许市自己有这一格）。
-    local wantLatin = RRW.HasLaw(playerId, 'RRW_LAW_IUS_LATII')
-                      and rank == RRW.RANK_MUNICIPIUM
-                      and RRW.CountCompletedSpecialtyDistricts ~= nil
-                      and RRW.CountCompletedSpecialtyDistricts(city) >= 2;
-    SetBuilding(city, LATIN_INDEX, wantLatin);
+    -- 0.3.x 拉丁权的旧载体（+1 贸易路线容量）：0.4.0 的拉丁权改为加名额，旧存档里残留的一律摘掉。
+    SetBuilding(city, LATIN_INDEX, false);
+
+    -- 城界：只在首都（宫殿检测）。迁都后旧首都摘掉、新首都放上。
+    SetBuilding(city, POMERIUM_INDEX, RRW.HasLaw(playerId, 'RRW_LAW_POMERIUM') and RRW.IsCapitalCity(city));
+
+    -- 尤利乌斯市政法：每座有等级的城市一栋，数额由等级建筑决定（Leges.sql §3.1）。
+    SetBuilding(city, LEX_JULIA_INDEX, RRW.HasLaw(playerId, 'RRW_LAW_LEX_JULIA')
+                                       and rank >= RRW.RANK_MUNICIPIUM);
 
     -- 晋升阶梯：资历满 10 回合（IsCitySenior 里已经判了法律与等级）。
     SetBuilding(city, SENIOR_COLONIA_INDEX, RRW.IsCitySenior(city, RRW.RANK_COLONIA));
@@ -266,43 +277,25 @@ end
 
 
 -- ===========================================================================
--- 一次性授予：殖民法 / 安东尼努斯敕令
+-- 殖民法 / 安东尼努斯敕令
 -- ===========================================================================
-local function IsSelfFounded(city, playerId)
-    return RRW.GetCityOriginalOwner(city) == playerId;
-end
-
--- 殖民法：按城市 id（= 建城先后）取前 3 座自建的非首都城市。已经是特许市的也算在 3 座里，
--- 同样打上豁免标记（它们原来占的名额随之释放）。
-local function GrantColoniae(playerId)
-    if not RRW.HasLaw(playerId, 'RRW_LAW_COLONIAE') then return false; end
+-- 殖民法（0.4.0）：开拓者 +25% 生产力、新建立的城市 +1 人口，两条玩家级修饰符各挂一次。
+-- 新城人口那条是 NewOnly（只给挂上之后才建立的城市），所以颁布当场就挂，不等回合开始。
+-- 写成「有法律、没挂过就挂」的幂等检查，颁布当时和每回合刷新都调。
+local function EnsureColoniaeModifier(playerId)
+    if not RRW.HasLaw(playerId, 'RRW_LAW_COLONIAE') then return; end
     local player = Players[playerId];
-    if player == nil then return false; end
-    local granted = RRW.GetPlayerProperty(playerId, COLONIAE_GRANTED_TAG) or 0;
-    if granted >= RRW.COLONIAE_FREE_GRANTS then return false; end
-
-    local candidates = {};
-    for _, city in player:GetCities():Members() do
-        if not RRW.IsCapitalCity(city)
-           and (city:GetProperty(RRW.COLONIA_EXEMPT_TAG) or 0) ~= 1
-           and IsSelfFounded(city, playerId) then
-            table.insert(candidates, city);
+    if player == nil then return; end
+    if (player:GetProperty(COLONIAE_ATTACHED_TAG) or 0) == 1 then return; end
+    for _, modifierId in ipairs(COLONIAE_MODIFIERS) do
+        if GameInfo.Modifiers[modifierId] ~= nil then
+            player:AttachModifierByID(modifierId);
+        else
+            print("RRW_Leges: 警告 —— 修饰符 " .. modifierId .. " 不存在");
         end
     end
-    table.sort(candidates, function(a, b) return a:GetID() < b:GetID(); end);
-
-    local changed = false;
-    for _, city in ipairs(candidates) do
-        if granted >= RRW.COLONIAE_FREE_GRANTS then break; end
-        RRW.GrantRanksUpTo(city, RRW.RANK_COLONIA);
-        city:SetProperty(RRW.COLONIA_EXEMPT_TAG, 1);
-        granted = granted + 1;
-        changed = true;
-        print("RRW_Leges: 殖民法 —— " .. Locale.Lookup(city:GetName()) .. " 成为特许市（不占名额，"
-              .. granted .. "/" .. RRW.COLONIAE_FREE_GRANTS .. "）");
-    end
-    RRW.SetPlayerProperty(playerId, COLONIAE_GRANTED_TAG, granted);
-    return changed;
+    player:SetProperty(COLONIAE_ATTACHED_TAG, 1);
+    print("RRW_Leges: 殖民法 —— 开拓者 +25% 生产力、新城 +1 人口已生效（玩家 " .. playerId .. "）");
 end
 
 local function GrantAllColonia(playerId)
@@ -377,13 +370,12 @@ function RRW.GrantLawCommemoration(playerId, commemorationIndex)
     return true;
 end
 
--- 当前时代可选的着力点（与 UI/Custom/RRW_LegesCommemoration.lua 的过滤规则一致）。
-function RRW.CollectEraCommemorations()
-    local era = 0;
-    if Game.GetEras ~= nil then
-        local eras = Game.GetEras();
-        if eras ~= nil and eras.GetCurrentEra ~= nil then era = eras:GetCurrentEra() or 0; end
-    end
+-- 百年祭敕令可选的着力点（0.4.0）：固定为古典时代，不看当前时代
+-- （与 UI/Custom/RRW_LegesCommemoration.lua 的过滤规则一致）。
+local LUDI_ERA_TYPE = 'ERA_CLASSICAL';
+function RRW.CollectLawCommemorations()
+    local eraInfo = GameInfo.Eras[LUDI_ERA_TYPE];
+    local era = eraInfo and eraInfo.Index or 1;
     local out = {};
     for row in GameInfo.CommemorationTypes() do
         local minInfo = row.MinimumGameEra and GameInfo.Eras[row.MinimumGameEra] or nil;
@@ -414,7 +406,7 @@ end
 -- 四个罗马项目已删除，只留了隐藏的兼容定义（Database/Legacy_ProjectsShim.sql）。读旧档后：
 --   * 「罗马」城里残留的项目门槛旗标建筑摘掉；
 --   * 做完世纪祭典但还没选着力点的（旧 property RRW_PROJECT_SAEC_PENDING = 1），
---     转成百年祭敕令的待选状态，面板里第二块铜表格可以点开选择 —— 不让玩家白丢一次奖励。
+--     转成百年祭敕令的待选状态，面板里百年祭敕令那块铜表格可以点开选择 —— 不让玩家白丢一次奖励。
 local LEGACY_MIGRATED_TAG = 'RRW_LEGACY_MIGRATED';
 local LEGACY_FLAG_INDICES = {};
 for row in GameInfo.Buildings() do
@@ -485,7 +477,7 @@ function RRW.RefreshLawsForPlayer(playerId)
 
     local ranksChanged = false;
     if GrantAllColonia(playerId) then ranksChanged = true; end
-    if GrantColoniae(playerId) then ranksChanged = true; end
+    EnsureColoniaeModifier(playerId);
 
     local seatsChanged = ValidateSeats(playerId);
     if not IsHuman(playerId) and AutoDesignateSeats(playerId) then seatsChanged = true; end
@@ -613,7 +605,7 @@ local function ApplyLawOnEnact(playerId, row, cityId)
             -- 关掉不丢：pending 一直留着，面板的铜表格可以重开。
             RRW.SetPlayerProperty(playerId, RRW.LAW_SAEC_PENDING_TAG, 1);
         else
-            local rows = RRW.CollectEraCommemorations();
+            local rows = RRW.CollectLawCommemorations();
             if rows[1] ~= nil then
                 RRW.GrantLawCommemoration(playerId, rows[1].Index);
             end
@@ -698,14 +690,15 @@ function RRW.OnGovernmentChanged_Leges(playerId, governmentId)
     RRW.RefreshLawStages(playerId);
 end
 
--- 新得到的城：殖民法 / 安东尼努斯敕令当场生效（RRW_Ranks 的监听先给了自治市）。
+-- 新得到的城：安东尼努斯敕令当场生效（RRW_Ranks 的监听先给了自治市），
+-- 尤利乌斯市政法的载体当场放上，不等回合开始。
 function RRW.OnCityAddedToMap_Leges(playerId, cityId, x, y)
     if not RRW.IsRome(playerId) then return; end
-    local changed = false;
-    if GrantAllColonia(playerId) then changed = true; end
-    if GrantColoniae(playerId) then changed = true; end
-    if changed then AfterRankChange(playerId); end
+    if GrantAllColonia(playerId) then AfterRankChange(playerId); end
+    local city = CityManager.GetCity(playerId, cityId);
+    if city ~= nil then RRW.RefreshLawCity(playerId, city); end
 end
+
 
 function RRW.OnDistrictChanged_Leges(playerId, districtId, cityId)
     if not RRW.IsRome(playerId) then return; end
@@ -713,7 +706,7 @@ function RRW.OnDistrictChanged_Leges(playerId, districtId, cityId)
     if city ~= nil then RRW.RefreshLawCity(playerId, city); end
 end
 
--- 晋升之后：拉丁权要摘、系数座的候选变了。RRW_Ranks 的 RRW_PromoteCity 监听先跑。
+-- 晋升之后：尤利乌斯市政法的载体（自治市以上）、系数座的候选变了。RRW_Ranks 的 RRW_PromoteCity 监听先跑。
 function RRW.OnPromoteCity_Leges(playerId, param)
     if param == nil or param.CityId == nil then return; end
     if not RRW.IsRome(playerId) then return; end
@@ -728,6 +721,13 @@ function RRW.InitializeLeges()
     Events.CityAddedToMap.Add(RRW.OnCityAddedToMap_Leges);
     Events.DistrictAddedToMap.Add(RRW.OnDistrictChanged_Leges);
     Events.DistrictRemovedFromMap.Add(RRW.OnDistrictChanged_Leges);
+    -- 生产完成时整个玩家刷新一遍：在别的城重建宫殿后，城界要从旧首都摘掉、放到新首都，
+    -- 只刷完成的那座城会让两座城同时有城界，直到下回合开始。每座城只是几次 HasBuilding，开销可忽略。
+    -- 参数 (playerId, cityId, orderType, objectId, cancelled)。
+    Events.CityProductionCompleted.Add(function(playerId, cityId, orderType, objectId, cancelled)
+        if cancelled then return; end
+        RRW.RefreshLawsForPlayer(playerId);
+    end);
 
     -- UI -> Gameplay（名字与 UI/Custom/RRW_LegesPopup.lua 的 OnStart 一致）。
     GameEvents.RRW_EnactLaw.Add(RRW.OnEnactLawRequest);

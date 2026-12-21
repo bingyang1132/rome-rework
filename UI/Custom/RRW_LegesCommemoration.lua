@@ -4,12 +4,12 @@
 -- 0.3.0前叫 RRW_CommemorationPicker，属于已删除的「世纪祭典」项目；
 -- 现在归到罗马法下面，由百年祭敕令复用。
 --
---   * 列出「本时代」的着力点，玩家挑一个，走
+--   * 列出古典时代的着力点（0.4.0 起固定为古典，不看当前时代），玩家挑一个，走
 --     UI.RequestPlayerOperation(..., EXECUTE_SCRIPT, { OnStart = 'RRW_LawCommemoration' })
 --     交给 Gameplay/RRW_Leges.lua 挂修饰符（RRW.GrantLawCommemoration）。
 --   * 打开时机：颁布弹窗发出「颁布百年祭敕令」之后立刻打开（LuaEvents.RRW_OpenLawCommemoration(true)，
 --     true = 不等 pending：颁布请求是异步的，这一帧 Gameplay 还没把 pending 写上）；
---     之后关掉也不丢 —— pending 一直留着，面板第三块铜表格点开重开（参数 false，校验 pending）。
+--     之后关掉也不丢 —— pending 一直留着，面板上百年祭敕令那块铜表格点开重开（参数 false，校验 pending）。
 --   * 没有「每回合欠着就再弹一次」：那样会和原版时代转换的着力点弹窗叠在一起。
 -- ===========================================================================
 
@@ -28,6 +28,9 @@ local RRW = ExposedMembers.RRW;
 -- 必须与 Gameplay/RRW_Leges.lua 完全一致。
 local SAEC_PENDING_TAG     = 'RRW_LAW_SAEC_PENDING';
 local SELECT_SCRIPT        = 'RRW_LawCommemoration';
+-- 百年祭敕令只选这个时代的着力点（与 Gameplay/RRW_Leges.lua 的 LUDI_ERA_TYPE 一致）。
+-- 时代固定，所以「先关掉、以后再选」不会换来别的候选。
+local LUDI_ERA_TYPE        = 'ERA_CLASSICAL';
 
 -- ---------------------------------------------------------------------------
 -- 变量
@@ -38,18 +41,16 @@ local m_Instances = {};      -- Index -> instance，用于切换选中态
 
 
 -- ===========================================================================
--- 取「本时代」的着力点
+-- 取古典时代的着力点
 -- ===========================================================================
 -- 过滤规则逐行照抄 HD 的 China_Panel.lua（Open() 的「通用时代着力点」分支）：
 --   MinimumGameEra / MaximumGameEra 为空时分别当 0 / 8，
 --   落在 [min, max] 区间内的就是本时代可选的。
 -- 这两列的实库取值形如 ('COMMEMORATION_SCIENTIFIC', 'ERA_CLASSICAL', 'ERA_CLASSICAL')，
 -- 后期几个（TOURISM / AERONAUTICAL / AUTOMATON）的 MaximumGameEra 是 NULL。
-local function GetCurrentEraIndex()
-    if Game == nil or Game.GetEras == nil then return nil; end
-    local eras = Game.GetEras();
-    if eras == nil or eras.GetCurrentEra == nil then return nil; end
-    return eras:GetCurrentEra();
+local function GetLudiEraIndex()
+    local info = GameInfo.Eras[LUDI_ERA_TYPE];
+    return info and info.Index or nil;
 end
 
 local function CollectCommemorations(era)
@@ -143,9 +144,9 @@ local function Open()
     local playerId = Game.GetLocalPlayer();
     if playerId == nil or playerId < 0 then return; end
 
-    local era = GetCurrentEraIndex();
+    local era = GetLudiEraIndex();
     if era == nil then
-        print("RRW_LegesCommemoration: 取不到当前时代，放弃开窗");
+        print("RRW_LegesCommemoration: 取不到古典时代（" .. LUDI_ERA_TYPE .. "），放弃开窗");
         return;
     end
 

@@ -324,8 +324,25 @@ _COMMENT_RE = re.compile(r"--[^\n]*")
 
 
 def _run_sql(conn: sqlite3.Connection, files: list[str], soft: bool) -> None:
+    # 外键按文件延迟到末尾再查（12-21）：本 mod 有几处「先引用、同一文件里后定义」
+    # （UA_Ranks.sql 的能力修饰符、UA_Metropolis.sql 的区域 requirement set），游戏实机一直正常。
+    # 逐条立即检查只在快照里已经有本 mod 的行时才碰巧不报，换一份不含本 mod 的快照就喷假错。
+    conn.isolation_level = None
     for p in files:
         soft_file = soft or "HD_" in os.path.basename(p)
+        conn.execute("begin")
+        conn.execute("pragma defer_foreign_keys = on")
+        _run_sql_file(conn, p, soft_file)
+        bad = conn.execute("pragma foreign_key_check").fetchall()
+        if bad:
+            (warn if soft_file else fail)(
+                rel(p), "文件末尾外键不一致 %d 处，例如 %s" % (len(bad), bad[:3]))
+            conn.execute("rollback")
+        else:
+            conn.execute("commit")
+
+
+def _run_sql_file(conn: sqlite3.Connection, p: str, soft_file: bool) -> None:
         for lineno, stmt in _statements(read(p)):
             # **不要写成 `stmt.strip().startswith("--") -> continue`。**
             # 切出来的每一条语句前面都挂着它自己的注释块，那样写会把本文件里

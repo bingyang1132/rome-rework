@@ -332,8 +332,9 @@ RRW.RANK_SINCE_TAG     = 'RRW_RANK_SINCE_';
 
 RRW.SENIORITY_TURNS      = 10;   -- 晋升阶梯第一级：在当前等级上满 10 回合 -> 翻倍要求降低一档（0.3.1 起）
 RRW.SENIORITY_TURNS_FULL = 20;   -- 晋升阶梯第二级：满 20 回合 -> 该等级靠市政解锁的那一格本城也无需市政
-RRW.LEX_JULIA_POPULATION = 8;    -- 尤利乌斯公民权法：人口 >= 8 的城市各算一个特许市名额
-RRW.COLONIAE_FREE_GRANTS = 3;    -- 殖民法：前 3 座自建城市
+RRW.COLONIAE_MAX_BONUS  = 3;     -- 殖民法（0.4.0）：特许市名额 +1，之后每升一级政体再 +1，最多 +3
+RRW.IUS_LATII_COLONIA_BONUS = 2; -- 拉丁权（0.4.0）：特许市名额 +2
+RRW.IUS_LATII_METRO_BONUS   = 1; -- 拉丁权（0.4.0）：都会名额 +1
 
 RRW.LawStages  = {};   -- [stage] = row（RRW_LawStages）
 RRW.Laws       = {};   -- [LawType] = row（RRW_Laws）
@@ -357,11 +358,16 @@ do
     end
 end
 
+-- 记录的法律不属于这一阶时当作没颁布：0.4.0 重排了各阶（拉丁权、城界、百年祭敕令换了阶），
+-- 0.3.x 存档里「阶 n = 某法律」的记录可能对不上。读旧档不报错，这一阶重新开放可颁布；
+-- 0.3.x 的存档仍建议开新局（CHANGELOG 0.4.0）。UI 侧 RRW_UI.GetEnactedLaw 同一规则。
 function RRW.GetEnactedLaw(playerId, stage)
     local player = Players[playerId];
     if not player then return nil; end
     local lawType = player:GetProperty(RRW.LAW_STAGE_TAG .. stage);
     if lawType == nil or lawType == '' or lawType == 0 then return nil; end
+    local row = RRW.Laws[lawType];
+    if row == nil or row.Stage ~= stage then return nil; end
     return lawType;
 end
 
@@ -461,13 +467,18 @@ function RRW.GetSeniorityById(playerId, cityId, level, turns)
 end
 
 -- 罗马法用到的全部虚拟建筑（Database/Leges.sql）。城市离开罗马时一并摘掉。
+-- BUILDING_RRW_LAW_LATIN 是 0.3.x 拉丁权的旧载体，0.4.0 起没有效果，留在名单里只为把旧存档里的摘干净。
 RRW.LAW_BUILDING_LATIN     = 'BUILDING_RRW_LAW_LATIN';
+RRW.LAW_BUILDING_POMERIUM  = 'BUILDING_RRW_LAW_POMERIUM';
+RRW.LAW_BUILDING_LEX_JULIA = 'BUILDING_RRW_LAW_LEX_JULIA';
 RRW.SENIOR_COLONIA_BUILDING = 'BUILDING_RRW_SENIOR_COLONIA';
 RRW.SENIOR_METRO_BUILDING   = 'BUILDING_RRW_SENIOR_METROPOLIS';
 RRW.SENIOR_COLONIA_FULL_BUILDING = 'BUILDING_RRW_SENIOR_COLONIA_FULL';
 RRW.SENIOR_METRO_FULL_BUILDING   = 'BUILDING_RRW_SENIOR_METROPOLIS_FULL';
 RRW.LAW_DUMMY_BUILDINGS = {
     'BUILDING_RRW_LAW_LATIN',
+    'BUILDING_RRW_LAW_POMERIUM',
+    'BUILDING_RRW_LAW_LEX_JULIA',
     'BUILDING_RRW_SENIOR_COLONIA',
     'BUILDING_RRW_SENIOR_METROPOLIS',
     'BUILDING_RRW_SENIOR_COLONIA_FULL',
@@ -479,25 +490,30 @@ RRW.LAW_DUMMY_BUILDINGS = {
 -- 城市 property：这座城到罗马手里的回合（AI 自动授予用）。
 RRW.ACQUIRED_TURN_TAG = 'RRW_ACQUIRED_TURN';
 
--- 殖民法授予的特许市：不占特许市名额。
+-- 0.3.x 的殖民法给城市打的「不占名额」标记。0.4.0 起不再读它（殖民法改为加名额），
+-- 只在城市易主时顺手清掉旧存档里的残留（RRW_Ranks.lua）。
 RRW.COLONIA_EXEMPT_TAG = 'RRW_COLONIA_EXEMPT';
-function RRW.CountColoniaExempt(playerId)
-    local player = Players[playerId];
-    if not player then return 0; end
-    local count = 0;
-    for _, city in player:GetCities():Members() do
-        if (city:GetProperty(RRW.COLONIA_EXEMPT_TAG) or 0) == 1
-           and RRW.GetCityRank(city) >= RRW.RANK_COLONIA then
-            count = count + 1;
-        end
-    end
-    return count;
-end
 
--- 罗马和平：抵达罗马城与系数座的每条国内商路按两条算。
+-- 商路系数：每条以本城为终点的国内商路给多少 %（科技与文化各一份）。
+-- 基础 3%；安东尼努斯敕令（0.4.0）让罗马城（首都，Urbs）这一份变成 4%，新罗马 / 共治之都不变；
+-- 罗马和平在此基础上翻倍（位修饰符只挂在罗马城与系数座上，所以只对它们有意义）。
+-- Gameplay/RRW_Metropolis.lua 写地块属性、UI/Additions/RRW_UI_Utils.lua 写进度提示，都从这里取。
+RRW.ROUTE_PCT_BASE        = 3;
+RRW.ROUTE_PCT_ANTONINIANA = 4;
+
+-- 罗马和平：系数翻倍。
 function RRW.GetRouteCoefficientMultiplier(playerId)
     if RRW.HasLaw(playerId, 'RRW_LAW_PAX_ROMANA') then return 2; end
     return 1;
+end
+
+-- isUrbs = 这座城是罗马城（首都）。
+function RRW.GetRoutePctPerRoute(playerId, isUrbs)
+    local base = RRW.ROUTE_PCT_BASE;
+    if isUrbs and RRW.HasLaw(playerId, 'RRW_LAW_ANTONINIANA') then
+        base = RRW.ROUTE_PCT_ANTONINIANA;
+    end
+    return base * RRW.GetRouteCoefficientMultiplier(playerId);
 end
 
 -- ---------------------------------------------------------------------------
@@ -526,34 +542,41 @@ function RRW.GetCityRankById(playerId, cityId)
     return RRW.GetCityRank(CityManager.GetCity(playerId, cityId));
 end
 
+-- 殖民法的名额加成：颁布 +1，之后每升一级政体再 +1，最多 +3。
+-- 殖民法只能在一级政体时颁布，所以 = min(3, 曾经达到的最高政体层级)，至少 1。
+-- 看「曾经达到的最高层级」（与罗马法各阶的开放条件同一个 property）：换回低级政体不收回名额。
+function RRW.GetColoniaeBonus(playerId)
+    if not RRW.HasLaw(playerId, 'RRW_LAW_COLONIAE') then return 0; end
+    local maxTier = RRW.GetPlayerProperty(playerId, RRW.MAX_GOV_TIER_TAG);
+    if type(maxTier) ~= 'number' then maxTier = RRW.GetGovernmentTier(playerId); end
+    return math.max(1, math.min(RRW.COLONIAE_MAX_BONUS, maxTier));
+end
+
 -- 名额：特许市 = ceil(城市总数 / 2)，向上取整。
 -- 向下取整时开局只有罗马会算出 0，破坏基石链（spec §3.2）。
--- 罗马法（0.3.0）改写这条规则：
---   安东尼努斯敕令  名额 = 城市总数（每座城都是特许市，名额等于取消）
---   尤利乌斯公民权法 名额 = max(ceil(n/2), 人口 >= 8 的城市数)
+-- 罗马法（0.4.0）：
+--   殖民法          +1..+3（GetColoniaeBonus）
+--   拉丁权          +2
+--   安东尼努斯敕令  名额 = 城市总数（每座城都是特许市，名额等于取消，上面两条不再有意义）
 function RRW.GetColoniaQuota(playerId)
     local player = Players[playerId];
     if not player then return 0; end
     local count = 0;
-    local bigCities = 0;
     for _, city in player:GetCities():Members() do
         count = count + 1;
-        if city:GetPopulation() >= RRW.LEX_JULIA_POPULATION then
-            bigCities = bigCities + 1;
-        end
     end
     if RRW.HasLaw(playerId, 'RRW_LAW_ANTONINIANA') then
         return count;
     end
-    local quota = math.ceil(count / 2);
-    if RRW.HasLaw(playerId, 'RRW_LAW_LEX_JULIA') and bigCities > quota then
-        quota = bigCities;
+    local quota = math.ceil(count / 2) + RRW.GetColoniaeBonus(playerId);
+    if RRW.HasLaw(playerId, 'RRW_LAW_IUS_LATII') then
+        quota = quota + RRW.IUS_LATII_COLONIA_BONUS;
     end
     return quota;
 end
 
 -- 名额：都会 = 按政体层级查 RRW_MetropolisQuota。
--- 罗马法「城界」（0.3.0）：+1（罗马城不再占都会名额，数值上等价于多一个）。
+-- 罗马法「拉丁权」（0.4.0）：+1。
 local function BaseMetropolisQuota(tier)
     local row = GameInfo.RRW_MetropolisQuota[tier];
     if row ~= nil then return row.Quota; end
@@ -566,8 +589,8 @@ end
 
 function RRW.GetMetropolisQuota(playerId)
     local quota = BaseMetropolisQuota(RRW.GetGovernmentTier(playerId));
-    if RRW.HasLaw(playerId, 'RRW_LAW_POMERIUM') then
-        quota = quota + 1;
+    if RRW.HasLaw(playerId, 'RRW_LAW_IUS_LATII') then
+        quota = quota + RRW.IUS_LATII_METRO_BONUS;
     end
     return quota;
 end

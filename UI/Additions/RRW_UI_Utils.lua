@@ -636,7 +636,9 @@ local SENIOR_METRO_BUILDING   = 'BUILDING_RRW_SENIOR_METROPOLIS';
 -- 晋升阶梯第二级（满 20 回合）的载体：公会返金翻倍 / 行政部门相邻加成本城无需市政。
 local SENIOR_COLONIA_FULL_BUILDING = 'BUILDING_RRW_SENIOR_COLONIA_FULL';
 local SENIOR_METRO_FULL_BUILDING   = 'BUILDING_RRW_SENIOR_METROPOLIS_FULL';
-local URBS_PCT_PER_ROUTE     = 3;     -- 与 Gameplay/RRW_Metropolis.lua 的 PCT_PER_ROUTE 一致
+-- 罗马城每条商路给多少 %：问 Gameplay 的 RRW.GetRoutePctPerRoute（基础 3%，安东尼努斯敕令 4%，
+-- 罗马和平翻倍）；桥没就绪时退回基础值。
+local URBS_PCT_PER_ROUTE     = 3;     -- 兜底，与 Gameplay/RRW_GP_Utils.lua 的 ROUTE_PCT_BASE 一致
 
 local function PlayerHasCivic(playerId, civicType)
     local info = GameInfo.Civics and GameInfo.Civics[civicType] or nil;
@@ -667,7 +669,7 @@ local function BaseMark(owned)
 end
 
 -- 罗马法「晋升阶梯」第一级（0.3.1 起）：在本等级满 10 回合，翻倍要求降低一档
--- （自治市 3 -> 2 个区域、特许市 3 -> 2 个专业化区域、都会 10 -> 8 人口）。
+-- （自治市 3 -> 2 个区域、特许市 3 -> 2 个专业化区域、都会 10 -> 7 人口；0.3.x 是 8）。
 -- 翻倍行本身显示「当前实际要求」（当前：x/2 或 x/3），这里只决定要不要在下面补一行说明：
 --   不降档也已满足原要求          -> 不补
 --   要求已降低（reduced）         -> 「颁布后在本等级满 10 回合，要求已降低一档」
@@ -683,7 +685,7 @@ local SENIORITY_TURNS_FULL_FALLBACK = 20;   -- 与 RRW.SENIORITY_TURNS_FULL 一�
 -- 自治市优先读 Gameplay 的常量（RRW_Ranks.lua MUNI_DOUBLING_THRESHOLD / _SENIOR）；
 -- 特许市 / 都会的数字写在 SQL 里（UA_Ranks.sql 的 RRW_REQ_CITY_HAS_3_SPECIALTY_DISTRICTS /
 -- RRW_REQ_CITY_HAS_10_POPULATION，Leges.sql 的 RRW_REQ_CITY_HAS_2_SPECIALTY_DISTRICTS /
--- RRW_REQ_CITY_HAS_8_POPULATION），改那边要同步这里。
+-- RRW_REQ_CITY_HAS_7_POPULATION），改那边要同步这里。
 local function MuniThresholds()
     local base, senior = 3, 2;
     if ExposedMembers ~= nil and ExposedMembers.RRW ~= nil then
@@ -697,7 +699,7 @@ local function MuniThresholds()
     return base, senior;
 end
 local COLONIA_SPECIALTY_BASE, COLONIA_SPECIALTY_SENIOR = 3, 2;
-local METRO_POP_BASE,         METRO_POP_SENIOR         = 10, 8;
+local METRO_POP_BASE,         METRO_POP_SENIOR         = 10, 7;
 
 local function SeniorTurns()
     if ExposedMembers ~= nil and ExposedMembers.RRW ~= nil
@@ -835,7 +837,7 @@ function RRW_UI.GetRankProgress(city, level, owned)
 
     if level == RRW_UI.RANK_METROPOLIS then
         local pop = (city.GetPopulation ~= nil) and (city:GetPopulation() or 0) or 0;
-        -- 晋升阶梯的载体：专家翻倍授予的一份 8 人口版挂在它上面（Database/Leges.sql §3.3）。
+        -- 晋升阶梯的载体：专家翻倍授予的一份 7 人口版挂在它上面（Database/Leges.sql §3.3）。
         local reduced = CityHasBuilding(city, SENIOR_METRO_BUILDING);
         local need    = reduced and METRO_POP_SENIOR or METRO_POP_BASE;
         local doubled = pop >= need;
@@ -862,9 +864,11 @@ function RRW_UI.GetRankProgress(city, level, owned)
         -- 罗马只属于首都；其它城市的第四格退回静态版（「仅限首都」）。
         if not IsCityCapital(city) then return nil; end
         local routes = CallExposed('UI_CountIncomingDomesticRoutes', playerId, cityId) or 0;
+        local per = CallExposed('GetRoutePctPerRoute', playerId, true);
+        if type(per) ~= 'number' then per = URBS_PCT_PER_ROUTE; end
         -- 罗马格的分段条 = 五个颁布时刻（0.3.0起，取代原来的四个项目）：已颁布的亮。
         local lines = {
-            BaseMark(owned) .. L('LOC_ROME_PROG_URBS_TRADE', routes, routes * URBS_PCT_PER_ROUTE),
+            BaseMark(owned) .. L('LOC_ROME_PROG_URBS_TRADE', routes, routes * per, per),
             L('LOC_RRW_LEGES_PROG_TITLE'),
         };
         local lit = 0;
@@ -962,9 +966,13 @@ local function GetPlayerProp(playerId, tag)
     return player:GetProperty(tag);
 end
 
+-- 与 Gameplay/RRW_GP_Utils.lua 的 RRW.GetEnactedLaw 同一规则：记录的法律不属于这一阶
+-- （0.3.x 存档，0.4.0 重排了各阶）时当作没颁布。
 function RRW_UI.GetEnactedLaw(playerId, stage)
     local v = GetPlayerProp(playerId, 'RRW_LAW_STAGE_' .. stage);
     if type(v) ~= 'string' or v == '' then return nil; end
+    local law = RRW_UI.Laws ~= nil and RRW_UI.Laws[v] or nil;
+    if law == nil or law.Stage ~= stage then return nil; end
     return v;
 end
 
@@ -972,7 +980,7 @@ function RRW_UI.IsLawStageOpen(playerId, stage)
     return (GetPlayerProp(playerId, 'RRW_LAW_STAGE_OPEN_' .. stage) or 0) == 1;
 end
 
--- 百年祭敕令颁布了、但还没挑着力点（可以留到之后的时代再选）。
+-- 百年祭敕令颁布了、但还没挑着力点（弹窗关掉了；候选固定是古典时代，晚选没有好处）。
 function RRW_UI.IsLawCommemorationPending(playerId)
     return (GetPlayerProp(playerId, 'RRW_LAW_SAEC_PENDING') or 0) == 1;
 end

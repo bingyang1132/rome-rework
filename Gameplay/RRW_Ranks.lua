@@ -163,7 +163,8 @@ function RRW.ClearAllRankBuildings(city)
         removed = true;
     end
 
-    -- 罗马法（0.3.0）的虚拟建筑同理：拉丁权、四栋资历（10 回合 / 20 回合各两栋）、新罗马 / 四帝共治的系数座。
+    -- 罗马法的虚拟建筑同理：城界、尤利乌斯市政法、四栋资历（10 回合 / 20 回合各两栋）、新罗马 / 四帝共治的系数座，
+    -- 以及 0.3.x 拉丁权的旧载体。
     -- 系数座摘掉后，那座城在罗马的「座」记录由 RRW_Leges.lua 的回合刷新发现并清掉
     -- （它已不在罗马的城市列表里），罗马可以重新指定。
     for _, buildingType in ipairs(RRW.LAW_DUMMY_BUILDINGS) do
@@ -226,14 +227,9 @@ function RRW.GetRankQuota(playerId, level)
     return nil;   -- 自治市无限、罗马不走名额
 end
 
--- 罗马法「殖民法」（0.3.0）：它授予的特许市不占特许市名额。
+-- 0.4.0 起没有「不占名额」的特许市（殖民法改为直接加名额），已用 = 拥有该级或更高级的城市数。
 function RRW.GetRankQuotaUsed(playerId, level)
-    local used = RRW.CountCitiesAtLeast(playerId, level);
-    if level == RRW.RANK_COLONIA then
-        used = used - RRW.CountColoniaExempt(playerId);
-        if used < 0 then used = 0; end
-    end
-    return used;
+    return RRW.CountCitiesAtLeast(playerId, level);
 end
 
 -- ===========================================================================
@@ -431,6 +427,9 @@ function RRW.OnCityAddedToMap(playerId, cityId, x, y)
     -- 成立；否则建城当回合看不到提示，要等到下一个回合开始的兜底扫描。
     -- RefreshQuotaWatch 只在数值真的变大时才发通知，重复调用无害。
     RRW.RefreshQuotaWatch(playerId);
+
+    -- 打下来的城可能已经有 3 个区域：当场按区域数决定翻倍，不等回合开始。
+    RRW.RefreshMunicipiumDoubling(city);
 end
 
 -- ===========================================================================
@@ -864,12 +863,26 @@ function RRW.OnDistrictChanged(playerId, districtId, cityId, x, y, districtType,
     RRW.RefreshMunicipiumDoubling(city);
 end
 
+-- 0.4.0 实机（12-20）：区域在「放下」时触发 DistrictAddedToMap，**建成**时不触发；
+-- 只靠回合开始刷新的话，建成那一回合翻倍没有跟上。建成走 CityProductionCompleted
+-- （HD 的 Gameplay/Buildings.lua、Boosts.lua 在 gameplay context 里也挂这个事件）。
+-- 任何产品完成都重算一次本城，开销只是一座城，不按 orderType 过滤。
+-- Events.CityProductionCompleted(playerId, cityId, orderType, objectId, cancelled)
+function RRW.OnCityProductionCompleted_Ranks(playerId, cityId, orderType, objectId, cancelled)
+    if cancelled then return; end
+    if not RRW.IsRome(playerId) then return; end
+    local city = CityManager.GetCity(playerId, cityId);
+    if city == nil then return; end
+    RRW.RefreshMunicipiumDoubling(city);
+end
+
 function RRW.InitializeRanks()
     Events.CityAddedToMap.Add(RRW.OnCityAddedToMap);
     Events.CityProductionChanged.Add(RRW.OnCityProductionChanged);
     Events.GovernmentChanged.Add(RRW.OnGovernmentChanged);
     Events.DistrictAddedToMap.Add(RRW.OnDistrictChanged);
     Events.DistrictRemovedFromMap.Add(RRW.OnDistrictChanged);
+    Events.CityProductionCompleted.Add(RRW.OnCityProductionCompleted_Ranks);
 
     GameEvents.PlayerTurnStarted.Add(RRW.OnPlayerTurnStarted);
     GameEvents.OnPlayerTurnEnded.Add(RRW.OnPlayerTurnEnded);
@@ -922,6 +935,9 @@ function RRW.OnCityProductionChanged_InstantAqueduct(playerId, cityId, productio
     -- 但那时 CurrentlyBuilding() 已经换成了下一个项目（或 nil），
     -- 上面的 kind / 白名单判断会直接 return，不会递归。
     city:GetBuildQueue():FinishProgress();
+    -- 浴场当场建成：自治市翻倍立刻按新的区域数重算（不确定 FinishProgress 会不会再发
+    -- CityProductionCompleted，这里直接调，幂等）。
+    RRW.RefreshMunicipiumDoubling(city);
 end
 
 -- 这一行必须在区域进度钩子注册之后 —— 见上面的注册顺序说明。

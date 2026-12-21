@@ -40,7 +40,7 @@ values
   ("LOC_ROME_PROG_METRO_EXPERT",                             "Specialists provide +1 of their district's corresponding yield (currently +{1_Num})"),
   ("LOC_ROME_PROG_METRO_DOUBLE",                             "Once this city reaches {2_Num} [ICON_CITIZEN] Citizens, the specialist bonus is doubled (currently {1_Num}/{2_Num})"),
   ("LOC_ROME_PROG_METRO_ADJ",                                "Once {LOC_CIVIC_CIVIL_SERVICE_NAME} is unlocked, this city's specialty districts gain an additional standard adjacency bonus from each adjacent district"),
-  ("LOC_ROME_PROG_URBS_TRADE",                               "+3% [ICON_SCIENCE] Science and [ICON_CULTURE] Culture in Rome for each domestic [ICON_TradeRoute] Trade Route ending in Rome; those Trade Routes also earn the yields Rome would provide as an international destination (currently {1_Num}: +{2_Pct}%)"),
+  ("LOC_ROME_PROG_URBS_TRADE",                               "+{3_Per}% [ICON_SCIENCE] Science and [ICON_CULTURE] Culture in Rome for each domestic [ICON_TradeRoute] Trade Route ending in Rome; those Trade Routes also earn the yields Rome would provide as an international destination (currently {1_Num}: +{2_Pct}%)"),
 
 
   -- §12.5 界面字符串（晋升按钮）
@@ -115,7 +115,7 @@ values
   ("zh_Hans_CN",  "LOC_ROME_PROG_METRO_EXPERT",                           "专家额外提供+1所在区域的对应产出（当前：+{1_Num}）"),
   ("zh_Hans_CN",  "LOC_ROME_PROG_METRO_DOUBLE",                           "本城达到{2_Num} [ICON_CITIZEN] 人口后，专家的额外产出翻倍（当前：{1_Num}/{2_Num}）"),
   ("zh_Hans_CN",  "LOC_ROME_PROG_METRO_ADJ",                              "解锁{LOC_CIVIC_CIVIL_SERVICE_NAME}后，本城的专业化区域从每个相邻区域获得额外的标准相邻加成"),
-  ("zh_Hans_CN",  "LOC_ROME_PROG_URBS_TRADE",                             "每条以罗马为终点的国内 [ICON_TradeRoute] 贸易路线给罗马提供+3% [ICON_SCIENCE] 科技值和 [ICON_CULTURE] 文化值，并额外获得罗马作为国际目的地时的产出（当前：{1_Num}条，+{2_Pct}%）"),
+  ("zh_Hans_CN",  "LOC_ROME_PROG_URBS_TRADE",                             "每条以罗马为终点的国内 [ICON_TradeRoute] 贸易路线给罗马提供+{3_Per}% [ICON_SCIENCE] 科技值和 [ICON_CULTURE] 文化值，并额外获得罗马作为国际目的地时的产出（当前：{1_Num}条，+{2_Pct}%）"),
 
 
   -- §12.5 界面字符串（晋升按钮）

@@ -1594,3 +1594,62 @@ modinfo `version` 5 → 6。
 
 - `UI/Custom/RomeRank_Panel.xml`：标题 y 10 → 18，拉丁副标题 y 48 → 50。
 - 百科法律页按约定探 `<法律>_PEDIA_DETAIL` 文本键（`Locale.HasTextKey`），有就插在效果与史实之间；目前只有晋升阶梯定义了。`Tools/verify.py` 不把 `_PEDIA_DETAIL` 后缀算作孤儿键。
+
+---
+
+## 0.4.0（测试版，2026-12-20）—— 罗马法重排：五阶十部，六部改效果
+
+modinfo `version` 6 → 7。
+
+调整罗马法体系，使之更符合历史，并改善平衡性。目前在和而不同（HD）下，罗马文明特色能力的强度定位为略弱于中国。
+
+**0.3.x 的存档请开新局。** 各阶的法律换了位置、效果也变了，旧档能读、不会报错，但已颁布的法律和新的阶对不上：
+记录的法律不属于那一阶时按「没颁布」处理，那一阶重新开放可颁布；0.3.x 里已经生效的一次性效果（殖民法授予的特许市等）不会撤回。
+
+### 这一版有什么变化（玩家版）
+
+| 阶 | 选项一 | 选项二 |
+|---|---|---|
+| 铜表（法典） | 城界（新效果，原在第一阶） | 晋升阶梯（都会降档改为 7 人口） |
+| 第一阶（一级政体） | 殖民法（新效果） | 百年祭敕令（原在第二阶，只选古典时代的着力点） |
+| 第二阶（二级政体） | 拉丁权（新效果，原在铜表） | 尤利乌斯市政法（取代尤利乌斯公民权法） |
+| 第三阶（三级政体） | 安东尼努斯敕令（加强） | 新罗马（不变） |
+| 第四阶（四级政体） | 罗马和平（只改文字） | 四帝共治（不变） |
+
+- **城界**：首都 +5% 食物、生产力、金币、科技值、文化值和信仰值。原来的「首都不占都会名额」取消。
+- **晋升阶梯**：满 10 回合后，都会的专家翻倍要求从 10 人口降到 **7** 人口（原为 8）。自治市、特许市的降档与满 20 回合那一档不变。
+- **殖民法**：+1 特许市名额，此后每首次采用更高一级的政体再 +1，最多 +3，可以自由授予；建造开拓者 +25% 生产力；颁布后亲手建立的城市 +1 人口（占领的不算）。原来的「前 3 座自建城市成为特许市、不占名额」取消。
+- **百年祭敕令**：候选固定为古典时代的着力点，不再看当前时代，晚选没有好处。仍与时代转换时选到的同一个着力点叠加。
+- **拉丁权**：+2 特许市名额、+1 都会名额。原来的「自治市 2 个专业化区域 +1 贸易路线容量」取消。
+- **尤利乌斯市政法**（Lex Julia Municipalis，公元前 45 年）：每个专业化区域每回合为本城提供其类型的伟人点数，自治市 +2、特许市 +3、都会 +4、罗马 +5；剧院广场的大作家、大艺术家、大音乐家点数各得一份。原来的尤利乌斯公民权法（人口 ≥ 8 的城市算特许市名额）取消。
+- **安东尼努斯敕令**：原效果不变，另外以罗马城为终点的每条国内商路给罗马的科技值和文化值从 +3% 提高到 +4%。
+- **罗马和平**：效果不变（每条商路的加成在当前数值上翻倍），文字不再写死数字。
+- 罗马城的进度提示里的「每条商路 +x%」按实际数值显示（安东尼努斯敕令、罗马和平都会算进去）。
+- 修复：自治市的人口粮锤翻倍在区域建成的那一回合就生效（原来要等下一回合）；浴场立即完成、占领已有区域的城市也一样。在别的城市重建宫殿后，城界当回合就移到新首都。
+
+### 实现
+
+- `Database/Leges.sql`：`RRW_Laws` 重排 Stage / Slot。
+  - 城界：载体 `BUILDING_RRW_LAW_POMERIUM`（只在首都，迁都跟着走），六条 `MODIFIER_SINGLE_CITY_ADJUST_CITY_YIELD_MODIFIER`（YieldType + Amount 5，
+    照原版鲁尔山谷 `RUHRVALLEY_ADDPRODUCTIONYIELD`、基尔瓦 `KILWA_SINGLE_ADDSCIENCEYIELD`）。
+  - 殖民法：`RRW_COLONIAE_SETTLER_PRODUCTION`（`MODIFIER_PLAYER_UNITS_ADJUST_UNIT_PRODUCTION`，照原版政策「殖民」，Amount 25）与
+    `RRW_COLONIAE_NEW_CITY_POPULATION`（`MODIFIER_PLAYER_CITIES_ADD_POPULATION` + NewOnly + Permanent，照 HD 改写后的「此处有龙」，Amount 1；
+    主体条件 `REQUIREMENT_CITY_IS_ORIGINAL_OWNER` = 亲手建立）。颁布时 `player:AttachModifierByID` 各挂一次（`RRW_COLONIAE_ATTACHED`）。
+    名额加成 `RRW.GetColoniaeBonus` = min(3, 曾经达到的最高政体层级)。0.3.x 的 `RRW_COLONIA_EXEMPT` / `RRW_COLONIAE_GRANTED` 不再读写。
+  - 尤利乌斯市政法：载体 `BUILDING_RRW_LAW_LEX_JULIA`（颁布后每座有等级的城市一栋），36 条 `MODIFIER_SINGLE_CITY_ADJUST_GREAT_PERSON_POINT`
+    （照原版神光 `DIVINE_SPARK_SCIENTIST_MODIFIER`，主体条件 =「本城有该区域」且「本城有该档等级建筑」；四档 +2 / +1 / +1 / +1 按继承叠加）。
+    `REQUIREMENT_CITY_HAS_DISTRICT` 把专属区域视同基础区域，所以只按七种基础区域写。HD 的伟人点翻倍在 16008，碰不到这里。
+  - 晋升阶梯：`RRW_REQ_CITY_HAS_8_POPULATION` → `RRW_REQ_CITY_HAS_7_POPULATION`（Amount 7），七个 `RRW_DISTRICT_IS_<X>_AND_CITY_8_POP` → `_7_POP`；
+    面板 `RRW_UI_Utils.lua` 的 `METRO_POP_SENIOR` 8 → 7。
+  - 拉丁权：名额写在 `RRW_GP_Utils.lua`（`GetColoniaQuota` +2、`GetMetropolisQuota` +1）。旧载体 `BUILDING_RRW_LAW_LATIN` 不再挂修饰符，
+    定义保留给旧存档，刷新时从城市里摘掉。
+- 商路系数：`RRW.GetRoutePctPerRoute(playerId, isUrbs)`（基础 3%，罗马城在安东尼努斯敕令下 4%，再乘罗马和平的 ×2），
+  `RRW_Metropolis.lua` 写地块属性、面板进度行（`LOC_ROME_PROG_URBS_TRADE` 新增第三个参数）都问它。
+  二进制折叠上限仍是 255%：罗马城每条 8% 时 32 条抵达罗马的国内商路封顶。
+- 百年祭敕令：`RRW.CollectLawCommemorations` 与弹窗都固定取 `ERA_CLASSICAL`。
+- 旧存档：`RRW.GetEnactedLaw` / `RRW_UI.GetEnactedLaw` 遇到不属于这一阶的记录返回 nil。
+- 文本：十部法律的效果、规则、百科细节（`_PEDIA_DETAIL`：晋升阶梯、殖民法、尤利乌斯市政法）中英同步；尤利乌斯市政法换名、年份、史实。
+- 生效时机（12-20 实测发现）：区域放下时有 `DistrictAddedToMap`，建成时没有，自治市翻倍只靠回合开始刷新会晚一回合。
+  `RRW_Ranks.lua` 挂 `Events.CityProductionCompleted`（HD 的 gameplay 脚本也用它）重算本城翻倍；浴场 `FinishProgress()` 之后、
+  `OnCityAddedToMap` 末尾也直接调 `RRW.RefreshMunicipiumDoubling`。`RRW_Leges.lua` 在生产完成时 `RRW.RefreshLawsForPlayer`，
+  城界随宫殿当场移动。首都被占领、游戏自动迁都时仍在下一回合开始补上。
